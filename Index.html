@@ -1,0 +1,3196 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ابزار غربالگری مفالات</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- SheetJS (XLSX) for reading and writing .xlsx, .xls, and .csv files -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <!-- Vazirmatn Persian Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Vazirmatn', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eff6ff',
+              100: '#dbeafe',
+              500: '#3b82f6',
+              600: '#2563eb',
+              700: '#1d4ed8',
+              800: '#1e40af',
+            },
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Vazirmatn', system-ui, sans-serif;
+    }
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col selection:bg-blue-100 selection:text-blue-900">
+
+  <!-- Top Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-xs">
+    <div class="max-w-7xl mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white flex items-center justify-center shadow-xs shrink-0">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base font-extrabold text-slate-900 truncate">
+            استخراج تایتل و ابسترکت از PubMed و منابع آکادمیک
+          </h1>
+          <p id="headerSubtitle" class="text-[11px] text-slate-500 truncate">
+            ستون B (عنوان) ← کپی سریع و ثبت ۱ یا ۰ در ستون A
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+        <a
+          href="/"
+          class="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 transition whitespace-nowrap"
+        >
+          صفحه اصلی
+        </a>
+        <a
+          href="/search.html"
+          class="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-blue-700 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 border border-blue-200 transition whitespace-nowrap"
+        >
+          جستجوی مقالات
+        </a>
+        <span id="dbStatusBadge" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200" title="تمام تغییرات به صورت خودکار در پایگاه‌داده داخلی مرورگر ذخیره می‌شوند">
+          <span id="dbStatusDot" class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+          <span id="dbStatusText">دیتابیس مرورگر فعال</span>
+        </span>
+
+        <button
+          id="exportBackupBtn"
+          type="button"
+          class="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 transition cursor-pointer"
+          title="دانلود فایل پشتیبان (JSON) برای انتقال بین سیستم‌ها"
+        >
+          بکاپ
+        </button>
+
+        <button
+          id="importBackupBtn"
+          type="button"
+          class="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition cursor-pointer"
+          title="بازیابی فایل پشتیبان (JSON)"
+        >
+          بازیابی
+        </button>
+        <input id="backupFileInput" type="file" accept=".json" class="hidden" />
+
+        <button
+          id="resetAllBtn"
+          type="button"
+          class="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition cursor-pointer"
+          title="پاک‌سازی کامل دیتابیس و شروع مجدد"
+        >
+          پاک‌سازی
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-5 py-4 space-y-4">
+
+    <!-- Toast Notification -->
+    <div id="toastBanner" class="hidden fixed bottom-4 left-4 z-50 max-w-xs bg-slate-900 text-white px-3.5 py-2.5 rounded-xl shadow-lg flex items-center gap-2 text-xs font-medium transition-all">
+      <svg id="toastIcon" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-emerald-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+      </svg>
+      <span id="toastText">متن کپی شد</span>
+    </div>
+
+    <!-- Confirm Clear Modal (No native confirm()) -->
+    <div id="confirmClearModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3">
+      <div class="bg-white rounded-2xl max-w-sm w-full p-4 shadow-2xl border border-slate-200 space-y-3">
+        <h3 class="text-sm font-extrabold text-slate-900">پاک‌سازی کامل اطلاعات</h3>
+        <p class="text-xs text-slate-600 leading-relaxed">
+          آیا مطمئن هستید که می‌خواهید تمام مقالات بارگذاری‌شده، ابسترکت‌ها و انتخاب‌های <span class="font-bold">1</span> و <span class="font-bold">0</span> را از حافظه مرورگر پاک کنید؟
+        </p>
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button id="cancelClearBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 cursor-pointer">
+            انصراف
+          </button>
+          <button id="confirmClearBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 cursor-pointer">
+            بله، پاک شود
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Upload & Settings Card -->
+    <section class="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-3.5 sm:p-4 space-y-3.5">
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-3.5 items-stretch">
+
+        <!-- Drag & Drop Zone -->
+        <div class="xl:col-span-5 flex flex-col">
+          <div
+            id="dropZone"
+            class="flex-1 border-2 border-dashed border-slate-300 hover:border-blue-500 bg-slate-50/70 hover:bg-blue-50/40 rounded-xl p-4 flex flex-col items-center justify-center text-center transition cursor-pointer min-h-[135px]"
+          >
+            <input
+              id="fileInput"
+              type="file"
+              accept=".xlsx,.xls,.csv"
+              class="hidden"
+            />
+            <div class="w-10 h-10 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center mb-2">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+              </svg>
+            </div>
+            <p class="text-xs sm:text-sm font-bold text-slate-800">
+              فایل اکسل یا CSV را بکشید یا کلیک کنید
+            </p>
+            <p class="text-[11px] text-slate-500 mt-0.5">
+              فرمت‌ها: <span class="font-semibold text-slate-700">.xlsx</span>، <span class="font-semibold text-slate-700">.xls</span>، <span class="font-semibold text-slate-700">.csv</span>
+            </p>
+            <div id="fileInfoBadge" class="hidden mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold max-w-full">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <span id="fileNameLabel" class="truncate">filename.xlsx</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Options & Sheet Selection -->
+        <div class="xl:col-span-7 flex flex-col justify-between bg-slate-50/80 rounded-xl p-3 sm:p-3.5 border border-slate-200/70 space-y-2.5">
+          <div class="space-y-2.5">
+            <!-- Sheet & Delay Row -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div>
+                <label for="sheetSelect" class="block text-[11px] font-semibold text-slate-600 mb-1">
+                  شیت (Sheet) اکسل
+                </label>
+                <select
+                  id="sheetSelect"
+                  disabled
+                  class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-100 disabled:text-slate-400"
+                >
+                  <option value="">ابتدا فایل اکسل را بارگذاری کنید</option>
+                </select>
+              </div>
+
+              <div>
+                <label for="delaySelect" class="block text-[11px] font-semibold text-slate-600 mb-1">
+                  فاصله زمانی درخواست‌ها
+                </label>
+                <select
+                  id="delaySelect"
+                  class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                >
+                  <option value="380" selected>استاندارد (~۳۸۰ms)</option>
+                  <option value="600">محتاطانه (~۶۰۰ms)</option>
+                  <option value="250">سریع (~۲۵۰ms)</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Total Rows Stat & Row Range Selection -->
+            <div class="bg-white rounded-xl p-2.5 border border-slate-200/90 space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-1 text-[11px]">
+                <span class="font-bold text-slate-700">بازه و فیلتر تعیین تکلیف:</span>
+                <div class="flex flex-wrap items-center gap-1">
+                  <span id="decisionSummaryBadge" class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold text-[10px]">
+                    In: 0 | Ex: 0 | نامشخص: 0
+                  </span>
+                  <span id="totalRowsBadge" class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 font-bold">
+                    کل ردیف‌ها: 0
+                  </span>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-3 gap-2">
+                <div>
+                  <label for="startRowInput" class="block text-[10px] font-semibold text-slate-500 mb-0.5">
+                    از ردیف (Start)
+                  </label>
+                  <input
+                    id="startRowInput"
+                    type="number"
+                    min="1"
+                    disabled
+                    placeholder="مثلاً 2"
+                    class="w-full rounded-lg border border-slate-300 bg-slate-50 focus:bg-white px-2.5 py-1 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50"
+                  />
+                </div>
+                <div>
+                  <label for="endRowInput" class="block text-[10px] font-semibold text-slate-500 mb-0.5">
+                    تا ردیف (End)
+                  </label>
+                  <input
+                    id="endRowInput"
+                    type="number"
+                    min="1"
+                    disabled
+                    placeholder="مثلاً 50"
+                    class="w-full rounded-lg border border-slate-300 bg-slate-50 focus:bg-white px-2.5 py-1 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50"
+                  />
+                </div>
+                <div>
+                  <label for="rangeDecisionFilter" class="block text-[10px] font-semibold text-slate-500 mb-0.5">
+                    وضعیت تکلیف
+                  </label>
+                  <select
+                    id="rangeDecisionFilter"
+                    disabled
+                    class="w-full rounded-lg border border-slate-300 bg-slate-50 focus:bg-white px-2 py-1 text-[11px] font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50"
+                  >
+                    <option value="all">همه موارد بازه</option>
+                    <option value="undecided">نامشخص (بدون ۱ یا ۰)</option>
+                    <option value="included">Include شده (1)</option>
+                    <option value="excluded">Exclude شده (0)</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Apply Range Checkmark Button + Quick Batch Range Shortcuts -->
+              <div class="flex flex-wrap items-center justify-between gap-1.5 pt-0.5">
+                <div class="flex flex-wrap items-center gap-1">
+                  <button
+                    id="applyRangeBtn"
+                    type="button"
+                    disabled
+                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+                    title="اعمال بازه و فیلتر انتخاب شده"
+                  >
+                    <span>✓</span>
+                    <span>اعمال بازه</span>
+                  </button>
+                  <button
+                    id="rangeFirst50Btn"
+                    type="button"
+                    disabled
+                    class="px-2 py-1 rounded-md text-[10px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+                  >
+                    ۵۰ تای اول
+                  </button>
+                  <button
+                    id="rangeNext50Btn"
+                    type="button"
+                    disabled
+                    class="px-2 py-1 rounded-md text-[10px] font-bold bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+                  >
+                    ۵۰ تای بعدی ⏭
+                  </button>
+                </div>
+                <span id="selectedRangeCountLabel" class="text-[11px] font-semibold text-slate-600">
+                  نمایش: 0 مورد
+                </span>
+              </div>
+            </div>
+
+            <!-- Extra Metadata & Decision Column Mapping Option (Decision 0/1, DOI, Year, Article Type) -->
+            <details id="extraFieldsDetails" class="bg-white rounded-xl border border-slate-200/90 group">
+              <summary class="px-2.5 py-2 flex items-center justify-between cursor-pointer select-none text-[11px] font-bold text-slate-700 hover:bg-slate-50/80 rounded-xl transition">
+                <span class="flex items-center gap-1.5">
+                  <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 text-indigo-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2" />
+                  </svg>
+                  <span>اطلاعات تکمیلی و تعیین ستون اکسل (ستون ۰ و ۱، DOI، سال، نوع مقاله)</span>
+                </span>
+                <span id="extraFieldsStatusTag" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600">
+                  ستون تصمیم: A
+                </span>
+              </summary>
+
+              <div class="px-2.5 pb-2.5 pt-1.5 border-t border-slate-100 space-y-2 text-[11px]">
+                <p class="text-[10px] text-slate-500">
+                  ستون ثبت تصمیم غربالگری (<span class="font-bold text-slate-700">۱ و ۰</span>) و اطلاعات تکمیلی دلخواه را با حروف ستون اکسل (مثلاً <span class="font-mono font-bold">A</span>، <span class="font-mono font-bold">C</span>، <span class="font-mono font-bold">D</span>) تنظیم کنید:
+                </p>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                  <!-- Decision (0/1) Column Setting -->
+                  <div class="flex items-center justify-between gap-1.5 bg-emerald-50/70 p-2 rounded-lg border border-emerald-200/80">
+                    <label for="decisionColInput" class="inline-flex items-center gap-1 font-bold text-emerald-900 select-none">
+                      <span>ستون ۰ و ۱</span>
+                    </label>
+                    <div class="flex items-center gap-1">
+                      <span class="text-[10px] text-emerald-700">ستون:</span>
+                      <input
+                        id="decisionColInput"
+                        type="text"
+                        maxlength="3"
+                        value="A"
+                        dir="ltr"
+                        title="ستون اکسل برای خواندن و ذخیره ۱ و ۰ غربالگری"
+                        class="w-11 text-center uppercase font-mono font-extrabold text-xs rounded-md border border-emerald-300 bg-white px-1 py-0.5 text-emerald-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      />
+                    </div>
+                  </div>
+
+                  <!-- DOI Column Setting -->
+                  <div class="flex items-center justify-between gap-1.5 bg-slate-50 p-2 rounded-lg border border-slate-200/80">
+                    <label class="inline-flex items-center gap-1.5 font-bold text-slate-700 cursor-pointer select-none">
+                      <input id="enableDoiCheck" type="checkbox" class="rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+                      <span>DOI</span>
+                    </label>
+                    <div class="flex items-center gap-1">
+                      <span class="text-[10px] text-slate-500">ستون:</span>
+                      <input
+                        id="doiColInput"
+                        type="text"
+                        maxlength="3"
+                        value="C"
+                        dir="ltr"
+                        class="w-11 text-center uppercase font-mono font-extrabold text-xs rounded-md border border-slate-300 bg-white px-1 py-0.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      />
+                    </div>
+                  </div>
+
+                  <!-- Year Column Setting -->
+                  <div class="flex items-center justify-between gap-1.5 bg-slate-50 p-2 rounded-lg border border-slate-200/80">
+                    <label class="inline-flex items-center gap-1.5 font-bold text-slate-700 cursor-pointer select-none">
+                      <input id="enableYearCheck" type="checkbox" class="rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+                      <span>سال انتشار</span>
+                    </label>
+                    <div class="flex items-center gap-1">
+                      <span class="text-[10px] text-slate-500">ستون:</span>
+                      <input
+                        id="yearColInput"
+                        type="text"
+                        maxlength="3"
+                        value="D"
+                        dir="ltr"
+                        class="w-11 text-center uppercase font-mono font-extrabold text-xs rounded-md border border-slate-300 bg-white px-1 py-0.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      />
+                    </div>
+                  </div>
+
+                  <!-- Article Type Column Setting -->
+                  <div class="flex items-center justify-between gap-1.5 bg-slate-50 p-2 rounded-lg border border-slate-200/80">
+                    <label class="inline-flex items-center gap-1.5 font-bold text-slate-700 cursor-pointer select-none">
+                      <input id="enableTypeCheck" type="checkbox" class="rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+                      <span>نوع مقاله</span>
+                    </label>
+                    <div class="flex items-center gap-1">
+                      <span class="text-[10px] text-slate-500">ستون:</span>
+                      <input
+                        id="typeColInput"
+                        type="text"
+                        maxlength="3"
+                        value="E"
+                        dir="ltr"
+                        class="w-11 text-center uppercase font-mono font-extrabold text-xs rounded-md border border-slate-300 bg-white px-1 py-0.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </details>
+
+            <!-- Skip Header Checkbox & Action Buttons -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+              <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-600 cursor-pointer select-none">
+                <input
+                  id="skipHeaderCheckbox"
+                  type="checkbox"
+                  checked
+                  class="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                />
+                <span>ردیف اول سرستون است</span>
+              </label>
+
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button
+                  id="startFetchBtn"
+                  type="button"
+                  disabled
+                  class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:cursor-not-allowed shadow-2xs transition cursor-pointer"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                  <span>شروع دریافت بازه</span>
+                </button>
+
+                <button
+                  id="pauseResumeBtn"
+                  type="button"
+                  disabled
+                  class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-amber-800 bg-amber-100 hover:bg-amber-200 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+                >
+                  <span>توقف موقت</span>
+                </button>
+
+                <button
+                  id="retryFailedBtn"
+                  type="button"
+                  disabled
+                  class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+                >
+                  <span>تلاش مجدد ناموفق‌ها</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Progress & Summary Stats -->
+      <div id="progressSection" class="hidden pt-2 border-t border-slate-100 space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-2">
+            <span id="progressStatusText" class="font-bold text-slate-700">آماده برای شروع دریافت</span>
+            <span id="progressCounter" class="text-[11px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">0 / 0</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+            <span class="text-emerald-700">یافت شده: <strong id="countFound">0</strong></span>
+            <span class="text-indigo-700">منبع جایگزین: <strong id="countFallbackFound">0</strong></span>
+            <span class="text-amber-700">یافت نشده: <strong id="countNotFound">0</strong></span>
+            <span class="text-rose-700">خطا: <strong id="countError">0</strong></span>
+          </div>
+        </div>
+        <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+          <div id="progressBarFill" class="h-full bg-gradient-to-l from-blue-600 to-indigo-600 rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Results Card -->
+    <section id="resultsSection" class="hidden bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+      <!-- Toolbar: Search, Filter & Export -->
+      <div class="p-3 sm:p-3.5 border-b border-slate-200/80 flex flex-col gap-2.5 bg-slate-50/50">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <!-- Filter Pills -->
+          <div class="flex flex-wrap items-center gap-1 bg-slate-200/70 p-1 rounded-xl text-[11px] font-bold">
+            <button data-filter="all" class="filter-btn px-2.5 py-1 rounded-lg bg-white text-slate-900 shadow-2xs transition cursor-pointer">
+              همه
+            </button>
+            <button data-filter="undecided" class="filter-btn px-2.5 py-1 rounded-lg text-amber-800 hover:text-amber-950 transition cursor-pointer">
+              نامشخص
+            </button>
+            <button data-filter="found" class="filter-btn px-2.5 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer">
+              یافت‌شده
+            </button>
+            <button data-filter="copied" class="filter-btn px-2.5 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer">
+              کپی‌شده
+            </button>
+            <button data-filter="included" class="filter-btn px-2.5 py-1 rounded-lg text-emerald-700 hover:text-emerald-900 transition cursor-pointer">
+              Include (1)
+            </button>
+            <button data-filter="excluded" class="filter-btn px-2.5 py-1 rounded-lg text-rose-700 hover:text-rose-900 transition cursor-pointer">
+              Exclude (0)
+            </button>
+            <button data-filter="not_found" class="filter-btn px-2.5 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer">
+              یافت‌نشده
+            </button>
+          </div>
+
+          <!-- Bulk Copy & Export Buttons -->
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button
+              id="copyRangeLinksBtn"
+              type="button"
+              class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 transition cursor-pointer"
+              title="کپی لینک همه مقالات نمایش‌داده‌شده در این بازه به ترتیب (اولویت پابمد، سپس ژورنال)"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+              </svg>
+              <span>کپی لینک همه (بازه)</span>
+            </button>
+
+            <button
+              id="copyRangeTitleLinksBtn"
+              type="button"
+              class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 transition cursor-pointer"
+              title="کپی تایتل و لینک همه مقالات نمایش‌داده‌شده در این بازه به ترتیب"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+              </svg>
+              <span>کپی تایتل و لینک همه</span>
+            </button>
+
+            <button
+              id="exportUpdatedOriginalBtn"
+              type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold text-white bg-indigo-600 hover:bg-indigo-700 shadow-2xs transition cursor-pointer"
+              title="ذخیره اکسل با ستون A و ستون‌های انتخابی (DOI، سال، نوع مقاله)"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
+              </svg>
+              <span>ذخیره اکسل اصلی</span>
+            </button>
+
+            <button
+              id="exportExcelBtn"
+              type="button"
+              class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold text-emerald-800 bg-emerald-100 hover:bg-emerald-200 transition cursor-pointer"
+              title="دانلود جدول کامل نتایج شامل ابسترکت‌ها"
+            >
+              <span>خروجی کامل</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Search Input -->
+        <div class="relative w-full">
+          <input
+            id="searchInput"
+            type="text"
+            placeholder="جستجو در عنوان، PMID، DOI، سال، نوع مقاله یا شماره ردیف..."
+            class="w-full rounded-xl border border-slate-300 bg-white pr-8 pl-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+        </div>
+      </div>
+
+      <!-- Responsive Split-Screen Card List -->
+      <div id="articlesList" class="divide-y divide-slate-200">
+        <!-- Cards injected dynamically -->
+      </div>
+
+      <!-- Empty Filter State -->
+      <div id="emptyFilterState" class="hidden py-10 px-4 text-center">
+        <p class="text-xs sm:text-sm font-semibold text-slate-500">مقاله‌ای مطابق با فیلتر یا جستجوی فعلی پیدا نشد.</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Full Abstract Modal -->
+  <div id="abstractModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3">
+    <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[88vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2 bg-slate-50">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="modalPmidBadge" class="px-2 py-0.5 rounded-md bg-blue-100 text-blue-800 text-[11px] font-bold shrink-0">PMID</span>
+          <h3 class="text-xs sm:text-sm font-bold text-slate-800 truncate">متن کامل عنوان و ابسترکت</h3>
+        </div>
+        <button id="closeModalBtn" type="button" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200 hover:text-slate-800 transition cursor-pointer">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-4 overflow-y-auto space-y-3 text-left" dir="ltr">
+        <div>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Title</span>
+          <h4 id="modalTitle" class="text-sm sm:text-base font-bold text-slate-900 mt-0.5 leading-snug"></h4>
+        </div>
+        <div id="modalMetaBadges" class="flex flex-wrap items-center gap-1.5"></div>
+        <div class="border-t border-slate-100 pt-2.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Abstract</span>
+          <div id="modalBody" class="mt-1 text-xs sm:text-sm text-slate-700 leading-relaxed space-y-2.5"></div>
+        </div>
+      </div>
+
+      <div class="px-4 py-2.5 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <a
+            id="modalPubmedLink"
+            href="#"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-800"
+          >
+            <span>مشاهده منبع ↗</span>
+          </a>
+          <a
+            id="modalScholarLink"
+            href="#"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-800"
+          >
+            <span>Google Scholar ↗</span>
+          </a>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            id="modalCopyLinkBtn"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:border-slate-200 disabled:cursor-not-allowed transition cursor-pointer"
+          >
+            <span>کپی لینک</span>
+          </button>
+          <button
+            id="modalCopyTitleLinkBtn"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:border-slate-200 disabled:cursor-not-allowed transition cursor-pointer"
+          >
+            <span>کپی تایتل و لینک</span>
+          </button>
+          <button
+            id="modalCopyBothBtn"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 transition cursor-pointer"
+          >
+            <span>کپی تایتل و ابسترکت</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Application Script (100% Standalone for GitHub Pages) -->
+  <script>
+    /**
+     * Application State
+     * Holds parsed workbook, all items extracted from Column B, extra metadata mapping, active row range, and execution flags.
+     */
+    const state = {
+      workbook: null,
+      rawFileBuffer: null,
+      fileName: "",
+      activeSheetName: "",
+      allItems: [],
+      rangeStartRow: null,
+      rangeEndRow: null,
+      rangeDecisionMode: "all",
+      extraFields: {
+        decisionCol: "A",
+        enableDoi: false,
+        doiCol: "C",
+        enableYear: false,
+        yearCol: "D",
+        enableType: false,
+        typeCol: "E",
+      },
+      isRunning: false,
+      isPaused: false,
+      shouldStop: false,
+      activeFilter: "all",
+      searchQuery: "",
+      currentModalItemId: null,
+    };
+
+    // ==========================================
+    // Browser IndexedDB Storage Engine (Zero Backend Required for GitHub Pages)
+    // Persists workbook buffer, all articles, decisions (1/0), abstracts, and column settings.
+    // ==========================================
+    const IDB_NAME = "PubMedScreenerGitHubDB";
+    const IDB_VERSION = 1;
+    const IDB_STORE = "workspace";
+    let idbInstance = null;
+    let saveDebounceTimer = null;
+
+    function openIndexedDB() {
+      return new Promise((resolve, reject) => {
+        if (idbInstance) return resolve(idbInstance);
+        const request = indexedDB.open(IDB_NAME, IDB_VERSION);
+        request.onupgradeneeded = (event) => {
+          const db = event.target.result;
+          if (!db.objectStoreNames.contains(IDB_STORE)) {
+            db.createObjectStore(IDB_STORE);
+          }
+        };
+        request.onsuccess = (event) => {
+          idbInstance = event.target.result;
+          resolve(idbInstance);
+        };
+        request.onerror = (event) => {
+          reject(event.target.error);
+        };
+      });
+    }
+
+    function setDbStatus(mode, label) {
+      const badge = document.getElementById("dbStatusBadge");
+      const dot = document.getElementById("dbStatusDot");
+      const text = document.getElementById("dbStatusText");
+      if (!badge || !dot || !text) return;
+
+      text.textContent = label;
+      if (mode === "saving") {
+        badge.className =
+          "inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200";
+        dot.className = "w-1.5 h-1.5 rounded-full bg-blue-600 animate-ping";
+      } else if (mode === "error") {
+        badge.className =
+          "inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200";
+        dot.className = "w-1.5 h-1.5 rounded-full bg-rose-600";
+      } else {
+        badge.className =
+          "inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200";
+        dot.className = "w-1.5 h-1.5 rounded-full bg-emerald-600";
+      }
+    }
+
+    async function saveWorkspaceToIDBNow() {
+      try {
+        const db = await openIndexedDB();
+        setDbStatus("saving", "در حال ذخیره...");
+
+        const cleanItems = state.allItems.map((it) => ({
+          id: it.id,
+          excelRowNumber: it.excelRowNumber,
+          decision: it.decision === 1 || it.decision === 0 ? it.decision : null,
+          queryTitle: it.queryTitle || "",
+          fetchedTitle: it.fetchedTitle || "",
+          pmid: it.pmid || "",
+          doi: it.doi || "",
+          pubYear: it.pubYear || "",
+          articleType: it.articleType || "",
+          source: it.source || "",
+          sourceUrl: it.sourceUrl || "",
+          abstract: it.abstract || "",
+          status: it.status === "loading" ? "pending" : it.status || "pending",
+          errorMsg: it.errorMsg || "",
+          copiedEver: Boolean(it.copiedEver),
+        }));
+
+        const payload = {
+          fileName: state.fileName,
+          activeSheetName: sheetSelect.value || state.activeSheetName || "",
+          rawFileBuffer: state.rawFileBuffer || null,
+          skipHeader: Boolean(skipHeaderCheckbox.checked),
+          rangeStartRow: state.rangeStartRow,
+          rangeEndRow: state.rangeEndRow,
+          rangeDecisionMode: state.rangeDecisionMode,
+          extraFields: state.extraFields,
+          allItems: cleanItems,
+          savedAt: Date.now(),
+        };
+
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(IDB_STORE, "readwrite");
+          const store = tx.objectStore(IDB_STORE);
+          store.put(payload, "current_session");
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+
+        setDbStatus("ready", "ذخیره خودکار در مرورگر");
+      } catch (err) {
+        console.error("IndexedDB save error:", err);
+        setDbStatus("error", "خطا در ذخیره مرورگر");
+      }
+    }
+
+    function scheduleWorkspaceSave(delay = 250) {
+      if (saveDebounceTimer) clearTimeout(saveDebounceTimer);
+      saveDebounceTimer = setTimeout(() => {
+        saveWorkspaceToIDBNow();
+      }, delay);
+    }
+
+    async function clearIndexedDBWorkspace() {
+      try {
+        const db = await openIndexedDB();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(IDB_STORE, "readwrite");
+          tx.objectStore(IDB_STORE).delete("current_session");
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+        setDbStatus("ready", "دیتابیس مرورگر فعال");
+      } catch (err) {
+        console.error("IndexedDB clear error:", err);
+      }
+    }
+
+    async function restoreWorkspaceFromIDB() {
+      try {
+        const db = await openIndexedDB();
+        const saved = await new Promise((resolve, reject) => {
+          const tx = db.transaction(IDB_STORE, "readonly");
+          const req = tx.objectStore(IDB_STORE).get("current_session");
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+
+        if (!saved || !Array.isArray(saved.allItems) || saved.allItems.length === 0) {
+          setDbStatus("ready", "دیتابیس مرورگر فعال");
+          return;
+        }
+
+        state.fileName = saved.fileName || "restored_articles.xlsx";
+        state.activeSheetName = saved.activeSheetName || "Sheet1";
+        state.rawFileBuffer = saved.rawFileBuffer || null;
+
+        if (state.rawFileBuffer) {
+          try {
+            state.workbook = XLSX.read(new Uint8Array(state.rawFileBuffer), { type: "array" });
+          } catch (_) {
+            state.workbook = null;
+          }
+        }
+
+        if (saved.extraFields) {
+          state.extraFields = {
+            decisionCol: sanitizeExcelCol(saved.extraFields.decisionCol, "A"),
+            enableDoi: Boolean(saved.extraFields.enableDoi),
+            doiCol: sanitizeExcelCol(saved.extraFields.doiCol, "C"),
+            enableYear: Boolean(saved.extraFields.enableYear),
+            yearCol: sanitizeExcelCol(saved.extraFields.yearCol, "D"),
+            enableType: Boolean(saved.extraFields.enableType),
+            typeCol: sanitizeExcelCol(saved.extraFields.typeCol, "E"),
+          };
+          syncExtraFieldsUI();
+        }
+
+        state.allItems = saved.allItems.map((d) => ({
+          ...d,
+          expanded: false,
+          copiedRecently: false,
+          linkCopiedRecently: false,
+          titleLinkCopiedRecently: false,
+        }));
+
+        if (typeof saved.skipHeader === "boolean") {
+          skipHeaderCheckbox.checked = saved.skipHeader;
+        }
+
+        if (state.workbook && state.workbook.SheetNames?.length) {
+          sheetSelect.innerHTML = state.workbook.SheetNames.map(
+            (name) =>
+              `<option value="${escapeHtml(name)}" ${
+                name === state.activeSheetName ? "selected" : ""
+              }>${escapeHtml(name)}</option>`
+          ).join("");
+          sheetSelect.disabled = false;
+        } else {
+          sheetSelect.innerHTML = `<option value="${escapeHtml(
+            state.activeSheetName
+          )}">${escapeHtml(state.activeSheetName)}</option>`;
+          sheetSelect.disabled = true;
+        }
+
+        const firstRow = state.allItems[0].excelRowNumber;
+        const lastRow = state.allItems[state.allItems.length - 1].excelRowNumber;
+        state.rangeStartRow = saved.rangeStartRow ?? firstRow;
+        state.rangeEndRow = saved.rangeEndRow ?? Math.min(firstRow + 49, lastRow);
+        state.rangeDecisionMode = saved.rangeDecisionMode || "all";
+
+        fileNameLabel.textContent = state.fileName;
+        fileInfoBadge.classList.remove("hidden");
+        totalRowsBadge.textContent = `کل ردیف‌ها: ${state.allItems.length}`;
+
+        startRowInput.disabled = false;
+        endRowInput.disabled = false;
+        rangeDecisionFilter.disabled = false;
+        applyRangeBtn.disabled = false;
+        rangeFirst50Btn.disabled = false;
+        rangeNext50Btn.disabled = false;
+
+        startRowInput.min = firstRow;
+        startRowInput.max = lastRow;
+        endRowInput.min = firstRow;
+        endRowInput.max = lastRow;
+
+        startRowInput.value = state.rangeStartRow;
+        endRowInput.value = state.rangeEndRow;
+        rangeDecisionFilter.value = state.rangeDecisionMode;
+
+        startFetchBtn.disabled = false;
+        pauseResumeBtn.disabled = true;
+        resultsSection.classList.remove("hidden");
+        progressSection.classList.remove("hidden");
+
+        applyRowRangeFromInputs(false, false);
+        setDbStatus("ready", "ذخیره خودکار در مرورگر");
+        showToast(`${state.allItems.length} مقاله از حافظه مرورگر بازیابی شد.`);
+      } catch (err) {
+        console.error("Failed to restore from IndexedDB:", err);
+        setDbStatus("ready", "دیتابیس مرورگر فعال");
+      }
+    }
+
+    // DOM Elements
+    const dropZone = document.getElementById("dropZone");
+    const fileInput = document.getElementById("fileInput");
+    const fileInfoBadge = document.getElementById("fileInfoBadge");
+    const fileNameLabel = document.getElementById("fileNameLabel");
+    const sheetSelect = document.getElementById("sheetSelect");
+    const skipHeaderCheckbox = document.getElementById("skipHeaderCheckbox");
+    const delaySelect = document.getElementById("delaySelect");
+
+    // Row Range Controls
+    const totalRowsBadge = document.getElementById("totalRowsBadge");
+    const decisionSummaryBadge = document.getElementById("decisionSummaryBadge");
+    const startRowInput = document.getElementById("startRowInput");
+    const endRowInput = document.getElementById("endRowInput");
+    const rangeDecisionFilter = document.getElementById("rangeDecisionFilter");
+    const applyRangeBtn = document.getElementById("applyRangeBtn");
+    const rangeFirst50Btn = document.getElementById("rangeFirst50Btn");
+    const rangeNext50Btn = document.getElementById("rangeNext50Btn");
+    const selectedRangeCountLabel = document.getElementById("selectedRangeCountLabel");
+
+    // Extra Metadata & Decision Column Mapping Controls
+    const headerSubtitle = document.getElementById("headerSubtitle");
+    const extraFieldsDetails = document.getElementById("extraFieldsDetails");
+    const extraFieldsStatusTag = document.getElementById("extraFieldsStatusTag");
+    const decisionColInput = document.getElementById("decisionColInput");
+    const enableDoiCheck = document.getElementById("enableDoiCheck");
+    const doiColInput = document.getElementById("doiColInput");
+    const enableYearCheck = document.getElementById("enableYearCheck");
+    const yearColInput = document.getElementById("yearColInput");
+    const enableTypeCheck = document.getElementById("enableTypeCheck");
+    const typeColInput = document.getElementById("typeColInput");
+
+    const startFetchBtn = document.getElementById("startFetchBtn");
+    const pauseResumeBtn = document.getElementById("pauseResumeBtn");
+    const retryFailedBtn = document.getElementById("retryFailedBtn");
+    const resetAllBtn = document.getElementById("resetAllBtn");
+    const exportBackupBtn = document.getElementById("exportBackupBtn");
+    const importBackupBtn = document.getElementById("importBackupBtn");
+    const backupFileInput = document.getElementById("backupFileInput");
+    const copyRangeLinksBtn = document.getElementById("copyRangeLinksBtn");
+    const copyRangeTitleLinksBtn = document.getElementById("copyRangeTitleLinksBtn");
+    const exportUpdatedOriginalBtn = document.getElementById("exportUpdatedOriginalBtn");
+    const exportExcelBtn = document.getElementById("exportExcelBtn");
+    const filterButtons = document.querySelectorAll(".filter-btn");
+
+    // Confirm Modal Elements
+    const confirmClearModal = document.getElementById("confirmClearModal");
+    const cancelClearBtn = document.getElementById("cancelClearBtn");
+    const confirmClearBtn = document.getElementById("confirmClearBtn");
+
+    // Progress, Stats & Results Elements
+    const progressSection = document.getElementById("progressSection");
+    const progressStatusText = document.getElementById("progressStatusText");
+    const progressCounter = document.getElementById("progressCounter");
+    const progressBarFill = document.getElementById("progressBarFill");
+    const countFoundEl = document.getElementById("countFound");
+    const countFallbackFoundEl = document.getElementById("countFallbackFound");
+    const countNotFoundEl = document.getElementById("countNotFound");
+    const countErrorEl = document.getElementById("countError");
+
+    const resultsSection = document.getElementById("resultsSection");
+    const searchInput = document.getElementById("searchInput");
+    const articlesList = document.getElementById("articlesList");
+    const emptyFilterState = document.getElementById("emptyFilterState");
+
+    // Modal Elements
+    const abstractModal = document.getElementById("abstractModal");
+    const closeModalBtn = document.getElementById("closeModalBtn");
+    const modalPmidBadge = document.getElementById("modalPmidBadge");
+    const modalTitle = document.getElementById("modalTitle");
+    const modalMetaBadges = document.getElementById("modalMetaBadges");
+    const modalBody = document.getElementById("modalBody");
+    const modalPubmedLink = document.getElementById("modalPubmedLink");
+    const modalScholarLink = document.getElementById("modalScholarLink");
+    const modalCopyLinkBtn = document.getElementById("modalCopyLinkBtn");
+    const modalCopyTitleLinkBtn = document.getElementById("modalCopyTitleLinkBtn");
+    const modalCopyBothBtn = document.getElementById("modalCopyBothBtn");
+
+    // Toast Elements
+    const toastBanner = document.getElementById("toastBanner");
+    const toastIcon = document.getElementById("toastIcon");
+    const toastText = document.getElementById("toastText");
+    let toastTimeout = null;
+
+    /**
+     * Escape HTML entities safely.
+     */
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    /**
+     * Show non-blocking notification toast.
+     */
+    function showToast(message, isError = false) {
+      if (!toastBanner || !toastText) return;
+      toastText.textContent = message;
+      if (toastIcon) {
+        toastIcon.className = isError
+          ? "w-4 h-4 text-rose-400 shrink-0"
+          : "w-4 h-4 text-emerald-400 shrink-0";
+      }
+      toastBanner.classList.remove("hidden");
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toastBanner.classList.add("hidden");
+      }, 2600);
+    }
+
+    /**
+     * Compare two article titles with token overlap to verify search accuracy.
+     */
+    function isTitleMatch(queryTitle, candidateTitle) {
+      const normalize = (s) =>
+        String(s || "")
+          .toLowerCase()
+          .replace(/[^a-z0-9\s]/g, " ")
+          .split(/\s+/)
+          .filter((w) => w.length > 2);
+
+      const qTokens = normalize(queryTitle);
+      const cTokens = normalize(candidateTitle);
+      if (qTokens.length === 0 || cTokens.length === 0) return true;
+
+      const cSet = new Set(cTokens);
+      let matches = 0;
+      for (const token of qTokens) {
+        if (cSet.has(token)) matches++;
+      }
+      const ratio = matches / qTokens.length;
+      return ratio >= 0.65;
+    }
+
+    /**
+     * Reconstruct plain text abstract from OpenAlex inverted index format.
+     */
+    function reconstructOpenAlexAbstract(invertedIndex) {
+      if (!invertedIndex || typeof invertedIndex !== "object") return "";
+      const words = [];
+      for (const [word, positions] of Object.entries(invertedIndex)) {
+        if (!Array.isArray(positions)) continue;
+        for (const pos of positions) {
+          words[pos] = word;
+        }
+      }
+      return words.filter(Boolean).join(" ").trim();
+    }
+
+    /**
+     * Update progress bar, decision counters, and retry button state.
+     */
+    function updateProgressAndStats(customStatusText = null) {
+      const totalAll = state.allItems.length;
+      const inCount = state.allItems.filter((x) => x.decision === 1).length;
+      const exCount = state.allItems.filter((x) => x.decision === 0).length;
+      const undecidedCount = totalAll - inCount - exCount;
+
+      if (decisionSummaryBadge) {
+        decisionSummaryBadge.textContent = `In: ${inCount} | Ex: ${exCount} | نامشخص: ${undecidedCount}`;
+      }
+
+      const ranged = getItemsInSelectedRange();
+      const totalRanged = ranged.length;
+      const foundPubmed = ranged.filter((x) => x.status === "found" && x.source === "PubMed").length;
+      const foundFallback = ranged.filter((x) => x.status === "found" && x.source !== "PubMed").length;
+      const notFound = ranged.filter((x) => x.status === "not_found").length;
+      const errors = ranged.filter((x) => x.status === "error").length;
+      const completed = foundPubmed + foundFallback + notFound + errors;
+
+      if (countFoundEl) countFoundEl.textContent = String(foundPubmed + foundFallback);
+      if (countFallbackFoundEl) countFallbackFoundEl.textContent = String(foundFallback);
+      if (countNotFoundEl) countNotFoundEl.textContent = String(notFound);
+      if (countErrorEl) countErrorEl.textContent = String(errors);
+
+      if (progressCounter) {
+        progressCounter.textContent = `${completed} / ${totalRanged}`;
+      }
+      if (progressBarFill) {
+        const pct = totalRanged > 0 ? Math.round((completed / totalRanged) * 100) : 0;
+        progressBarFill.style.width = `${pct}%`;
+      }
+      if (customStatusText && progressStatusText) {
+        progressStatusText.textContent = customStatusText;
+      }
+
+      if (retryFailedBtn && !state.isRunning) {
+        retryFailedBtn.disabled = errors + notFound === 0;
+      }
+    }
+
+    /**
+     * Sanitize Excel column letter input (e.g. "c" -> "C", "aa" -> "AA").
+     */
+    function sanitizeExcelCol(val, fallback = "C") {
+      const cleaned = String(val || "")
+        .toUpperCase()
+        .replace(/[^A-Z]/g, "")
+        .slice(0, 3);
+      return cleaned || fallback;
+    }
+
+    /**
+     * Sync extra metadata & decision column inputs between state and UI.
+     */
+    function syncExtraFieldsUI() {
+      const decCol = sanitizeExcelCol(state.extraFields.decisionCol, "A");
+      state.extraFields.decisionCol = decCol;
+
+      if (decisionColInput) decisionColInput.value = decCol;
+      enableDoiCheck.checked = state.extraFields.enableDoi;
+      doiColInput.value = state.extraFields.doiCol;
+      enableYearCheck.checked = state.extraFields.enableYear;
+      yearColInput.value = state.extraFields.yearCol;
+      enableTypeCheck.checked = state.extraFields.enableType;
+      typeColInput.value = state.extraFields.typeCol;
+
+      if (headerSubtitle) {
+        headerSubtitle.textContent = `ستون B (عنوان) ← کپی سریع و ثبت ۱ یا ۰ در ستون ${decCol}`;
+      }
+      if (exportUpdatedOriginalBtn) {
+        exportUpdatedOriginalBtn.title = `ذخیره اکسل با ستون ${decCol} (۱ و ۰) و ستون‌های انتخابی (DOI، سال، نوع مقاله)`;
+      }
+
+      const activeLabels = [`تصمیم (${decCol})`];
+      if (state.extraFields.enableDoi) activeLabels.push(`DOI (${state.extraFields.doiCol})`);
+      if (state.extraFields.enableYear) activeLabels.push(`سال (${state.extraFields.yearCol})`);
+      if (state.extraFields.enableType) activeLabels.push(`نوع (${state.extraFields.typeCol})`);
+
+      const hasExtraOrCustomCol =
+        decCol !== "A" ||
+        state.extraFields.enableDoi ||
+        state.extraFields.enableYear ||
+        state.extraFields.enableType;
+
+      if (hasExtraOrCustomCol) {
+        extraFieldsStatusTag.textContent = activeLabels.join(" • ");
+        extraFieldsStatusTag.className =
+          "px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200";
+        if (extraFieldsDetails) extraFieldsDetails.open = true;
+      } else {
+        extraFieldsStatusTag.textContent = `ستون تصمیم: ${decCol}`;
+        extraFieldsStatusTag.className =
+          "px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600";
+      }
+    }
+
+    /**
+     * Read extra metadata & decision column UI settings into state and persist.
+     */
+    function updateExtraFieldsFromUI(persist = true) {
+      const prevDecisionCol = state.extraFields.decisionCol;
+      const newDecisionCol = sanitizeExcelCol(decisionColInput ? decisionColInput.value : "A", "A");
+
+      state.extraFields.decisionCol = newDecisionCol;
+      state.extraFields.enableDoi = Boolean(enableDoiCheck.checked);
+      state.extraFields.doiCol = sanitizeExcelCol(doiColInput.value, "C");
+      state.extraFields.enableYear = Boolean(enableYearCheck.checked);
+      state.extraFields.yearCol = sanitizeExcelCol(yearColInput.value, "D");
+      state.extraFields.enableType = Boolean(enableTypeCheck.checked);
+      state.extraFields.typeCol = sanitizeExcelCol(typeColInput.value, "E");
+
+      if (newDecisionCol === "B") {
+        showToast("توجه: ستون B ستون عنوان مقاله است. پیشنهاد می‌شود ستون دیگری برای ۱ و ۰ انتخاب کنید.", true);
+      } else if (newDecisionCol !== prevDecisionCol && state.workbook && state.allItems.length > 0) {
+        // Fill undecided rows from the newly selected Excel column without overwriting user decisions
+        const sheetName = sheetSelect.value || state.workbook.SheetNames[0];
+        const worksheet = state.workbook.Sheets[sheetName];
+        if (worksheet) {
+          const rows = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: "" });
+          const decIdx = colLetterToIndex(newDecisionCol);
+          let loadedCount = 0;
+          state.allItems.forEach((item) => {
+            if (item.decision === null) {
+              const row = rows[item.excelRowNumber - 1] || [];
+              const rawDec = String(row[decIdx] ?? "").trim();
+              if (rawDec === "1") {
+                item.decision = 1;
+                loadedCount++;
+              } else if (rawDec === "0") {
+                item.decision = 0;
+                loadedCount++;
+              }
+            }
+          });
+          if (loadedCount > 0) {
+            updateProgressAndStats();
+            showToast(`${loadedCount} مقدار از ستون ${newDecisionCol} خوانده شد.`);
+          }
+        }
+      }
+
+      syncExtraFieldsUI();
+      renderArticlesList();
+      if (persist) {
+        scheduleWorkspaceSave();
+      }
+    }
+
+    /**
+     * Normalize raw publication type strings into clear standard categories.
+     */
+    function classifyArticleType(rawTypes = []) {
+      const list = Array.isArray(rawTypes) ? rawTypes : [rawTypes];
+      const joined = list.map((t) => String(t || "").toLowerCase()).join(" | ");
+      if (!joined.trim()) return "";
+
+      if (joined.includes("case reports") || joined.includes("case report") || joined.includes("case series")) {
+        return "Case Report";
+      }
+      if (joined.includes("systematic review")) {
+        return "Systematic Review";
+      }
+      if (joined.includes("meta-analysis") || joined.includes("meta analysis")) {
+        return "Meta-Analysis";
+      }
+      if (joined.includes("review")) {
+        return "Review";
+      }
+      if (
+        joined.includes("randomized controlled trial") ||
+        joined.includes("clinical trial") ||
+        joined.includes("controlled clinical trial")
+      ) {
+        return "Clinical Trial";
+      }
+      if (joined.includes("letter") || joined.includes("comment") || joined.includes("correspondence")) {
+        return "Letter / Comment";
+      }
+      if (joined.includes("editorial")) {
+        return "Editorial";
+      }
+      if (
+        joined.includes("journal article") ||
+        joined.includes("research-article") ||
+        joined.includes("article") ||
+        joined.includes("comparative study") ||
+        joined.includes("observational study") ||
+        joined.includes("multicenter study")
+      ) {
+        return "Original Article";
+      }
+
+      const first = String(list.find((x) => String(x || "").trim()) || "").trim();
+      return first ? first.charAt(0).toUpperCase() + first.slice(1) : "";
+    }
+
+    /**
+     * Convert Excel column letters (e.g., "A", "C", "AA") to 0-based column index.
+     */
+    function colLetterToIndex(colStr) {
+      const clean = sanitizeExcelCol(colStr, "A");
+      let idx = 0;
+      for (let i = 0; i < clean.length; i++) {
+        idx = idx * 26 + (clean.charCodeAt(i) - 64);
+      }
+      return Math.max(0, idx - 1);
+    }
+
+    /**
+     * Format title and abstract cleanly for copying into Gemini.
+     */
+    function formatTitleAndAbstract(item) {
+      const title = (item.fetchedTitle || item.queryTitle || "").trim();
+      const abstract = (item.abstract || "").trim();
+      return `Title: ${title}\n\nAbstract:\n${abstract || "No abstract available."}`;
+    }
+
+    /**
+     * Format title and preferred link cleanly for copying.
+     */
+    function formatTitleAndLink(item) {
+      const title = (item.fetchedTitle || item.queryTitle || "").trim();
+      const preferred = getPreferredArticleLink(item);
+      return preferred ? `Title: ${title}\nLink: ${preferred.url}` : `Title: ${title}`;
+    }
+
+    /**
+     * Validate that a URL uses http/https protocol.
+     */
+    function isSafeHttpUrl(rawUrl) {
+      if (!rawUrl || typeof rawUrl !== "string") return false;
+      try {
+        const parsed = new URL(rawUrl.trim());
+        return parsed.protocol === "https:" || parsed.protocol === "http:";
+      } catch (_) {
+        return false;
+      }
+    }
+
+    /**
+     * Resolve best article link with strict priority:
+     * 1. PubMed URL (if PMID exists)
+     * 2. Journal / Publisher website URL (landing page or DOI resolver)
+     */
+    function getPreferredArticleLink(item) {
+      if (!item) return null;
+
+      const cleanPmid = String(item.pmid || "").trim();
+      if (cleanPmid) {
+        return {
+          url: `https://pubmed.ncbi.nlm.nih.gov/${encodeURIComponent(cleanPmid)}/`,
+          kind: "pubmed",
+          label: "لینک پابمد",
+        };
+      }
+
+      const rawSourceUrl = String(item.sourceUrl || "").trim();
+      const isAggregatorEntityUrl =
+        /^(https?:\/\/)?(api\.)?openalex\.org\/W/i.test(rawSourceUrl) ||
+        /^(https?:\/\/)?(www\.)?semanticscholar\.org\/paper\//i.test(rawSourceUrl) ||
+        /^(https?:\/\/)?europepmc\.org\/article\//i.test(rawSourceUrl);
+
+      const isPubMedUrl = /pubmed\.ncbi\.nlm\.nih\.gov/i.test(rawSourceUrl);
+
+      if (isSafeHttpUrl(rawSourceUrl) && !isAggregatorEntityUrl && !isPubMedUrl) {
+        return {
+          url: rawSourceUrl,
+          kind: "journal",
+          label: "لینک سایت ژورنال",
+        };
+      }
+
+      const cleanDoi = String(item.doi || "")
+        .replace(/^https?:\/\/(dx\.)?doi\.org\//i, "")
+        .trim();
+      if (cleanDoi) {
+        return {
+          url: `https://doi.org/${encodeURIComponent(cleanDoi).replace(/%2F/gi, "/")}`,
+          kind: "journal",
+          label: "لینک ژورنال (DOI)",
+        };
+      }
+
+      if (isSafeHttpUrl(rawSourceUrl)) {
+        return {
+          url: rawSourceUrl,
+          kind: "journal",
+          label: "لینک مقاله",
+        };
+      }
+
+      return null;
+    }
+
+    /**
+     * Copy text to clipboard reliably.
+     */
+    async function copyToClipboard(text) {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+          return true;
+        }
+      } catch (_) {
+        // Fallback below
+      }
+
+      try {
+        const textarea = document.createElement("textarea");
+        textarea.value = text;
+        textarea.style.position = "fixed";
+        textarea.style.top = "-9999px";
+        textarea.style.left = "-9999px";
+        document.body.appendChild(textarea);
+        textarea.focus();
+        textarea.select();
+        const copied = document.execCommand("copy");
+        document.body.removeChild(textarea);
+        return copied;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    /**
+     * Handle uploaded Excel/CSV file and populate sheet selector.
+     */
+    function handleFileUpload(file) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const arrayBuffer = e.target.result;
+          const data = new Uint8Array(arrayBuffer);
+          const workbook = XLSX.read(data, { type: "array" });
+
+          if (!workbook.SheetNames || workbook.SheetNames.length === 0) {
+            showToast("فایل اکسل فاقد شیت معتبر است.", true);
+            return;
+          }
+
+          state.workbook = workbook;
+          state.rawFileBuffer = arrayBuffer;
+          state.fileName = file.name;
+          fileNameLabel.textContent = file.name;
+          fileInfoBadge.classList.remove("hidden");
+
+          sheetSelect.innerHTML = workbook.SheetNames.map(
+            (name) => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`
+          ).join("");
+          sheetSelect.disabled = false;
+
+          loadTitlesFromSelectedSheet();
+          showToast(`فایل «${file.name}» بارگذاری و در حافظه مرورگر ذخیره شد.`);
+        } catch (err) {
+          console.error(err);
+          showToast("خطا در خواندن فایل اکسل. لطفاً فرمت فایل را بررسی کنید.", true);
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    /**
+     * Parse user-configured decision column (existing 1/0) and Column B (article titles) from the active sheet.
+     */
+    function loadTitlesFromSelectedSheet() {
+      if (!state.workbook) return;
+
+      state.shouldStop = true;
+      state.isRunning = false;
+      state.isPaused = false;
+
+      const sheetName = sheetSelect.value || state.workbook.SheetNames[0];
+      const worksheet = state.workbook.Sheets[sheetName];
+      const rows = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: "" });
+      const skipHeader = skipHeaderCheckbox.checked;
+      const decisionColIdx = colLetterToIndex(state.extraFields.decisionCol);
+
+      const extracted = [];
+      for (let i = 0; i < rows.length; i++) {
+        const excelRowNumber = i + 1;
+        if (skipHeader && excelRowNumber === 1) continue;
+
+        const row = rows[i] || [];
+        const rawDecision = String(row[decisionColIdx] ?? "").trim();
+        const rawTitle = String(row[1] ?? "").trim();
+
+        if (!rawTitle) continue;
+
+        let initialDecision = null;
+        if (rawDecision === "1") initialDecision = 1;
+        else if (rawDecision === "0") initialDecision = 0;
+
+        const existingDoi = state.extraFields.enableDoi
+          ? String(row[colLetterToIndex(state.extraFields.doiCol)] ?? "").trim()
+          : "";
+        const existingYear = state.extraFields.enableYear
+          ? String(row[colLetterToIndex(state.extraFields.yearCol)] ?? "").trim()
+          : "";
+        const existingType = state.extraFields.enableType
+          ? String(row[colLetterToIndex(state.extraFields.typeCol)] ?? "").trim()
+          : "";
+
+        extracted.push({
+          id: `row_${excelRowNumber}_${extracted.length}`,
+          excelRowNumber,
+          decision: initialDecision,
+          queryTitle: rawTitle,
+          fetchedTitle: "",
+          pmid: "",
+          doi: existingDoi,
+          pubYear: existingYear,
+          articleType: existingType,
+          source: "",
+          sourceUrl: "",
+          abstract: "",
+          status: "pending",
+          errorMsg: "",
+          expanded: false,
+          copiedEver: false,
+          copiedRecently: false,
+          linkCopiedRecently: false,
+          titleLinkCopiedRecently: false,
+        });
+      }
+
+      state.allItems = extracted;
+      state.activeSheetName = sheetName;
+      totalRowsBadge.textContent = `کل ردیف‌ها: ${extracted.length}`;
+
+      if (extracted.length > 0) {
+        const firstRow = extracted[0].excelRowNumber;
+        const lastRow = extracted[extracted.length - 1].excelRowNumber;
+
+        startRowInput.disabled = false;
+        endRowInput.disabled = false;
+        rangeDecisionFilter.disabled = false;
+        applyRangeBtn.disabled = false;
+        rangeFirst50Btn.disabled = false;
+        rangeNext50Btn.disabled = false;
+
+        startRowInput.min = firstRow;
+        startRowInput.max = lastRow;
+        endRowInput.min = firstRow;
+        endRowInput.max = lastRow;
+
+        startRowInput.value = firstRow;
+        endRowInput.value = Math.min(firstRow + 49, lastRow);
+        rangeDecisionFilter.value = "all";
+
+        startFetchBtn.disabled = false;
+        pauseResumeBtn.disabled = true;
+        retryFailedBtn.disabled = true;
+
+        resultsSection.classList.remove("hidden");
+        progressSection.classList.remove("hidden");
+        applyRowRangeFromInputs(false, true);
+      } else {
+        startRowInput.disabled = true;
+        endRowInput.disabled = true;
+        rangeDecisionFilter.disabled = true;
+        applyRangeBtn.disabled = true;
+        rangeFirst50Btn.disabled = true;
+        rangeNext50Btn.disabled = true;
+        startFetchBtn.disabled = true;
+        resultsSection.classList.add("hidden");
+        progressSection.classList.add("hidden");
+        selectedRangeCountLabel.textContent = "نمایش: 0 مورد";
+        showToast("در ستون B این شیت عنوانی پیدا نشد.", true);
+      }
+    }
+
+    /**
+     * Validate start/end Excel row numbers and decision filter from inputs, then update visible list.
+     */
+    function applyRowRangeFromInputs(notifyUser = true, persist = true) {
+      if (state.allItems.length === 0) {
+        state.rangeStartRow = null;
+        state.rangeEndRow = null;
+        selectedRangeCountLabel.textContent = "نمایش: 0 مورد";
+        return;
+      }
+
+      const minRow = state.allItems[0].excelRowNumber;
+      const maxRow = state.allItems[state.allItems.length - 1].excelRowNumber;
+
+      let start = parseInt(startRowInput.value, 10);
+      let end = parseInt(endRowInput.value, 10);
+
+      if (isNaN(start) || start < minRow) start = minRow;
+      if (start > maxRow) start = maxRow;
+      if (isNaN(end) || end > maxRow) end = maxRow;
+      if (end < start) end = start;
+
+      startRowInput.value = start;
+      endRowInput.value = end;
+      state.rangeStartRow = start;
+      state.rangeEndRow = end;
+      state.rangeDecisionMode = rangeDecisionFilter.value || "all";
+
+      const ranged = getItemsInSelectedRange();
+      selectedRangeCountLabel.textContent = `نمایش: ${ranged.length} مورد (${start} تا ${end})`;
+      updateProgressAndStats();
+      renderArticlesList();
+
+      if (persist) {
+        scheduleWorkspaceSave();
+      }
+
+      if (notifyUser) {
+        showToast(`بازه ردیف ${start} تا ${end} (${ranged.length} مقاله) اعمال شد.`);
+      }
+    }
+
+    /**
+     * Get items falling within [rangeStartRow, rangeEndRow] AND matching rangeDecisionMode.
+     */
+    function getItemsInSelectedRange() {
+      return state.allItems.filter((item) => {
+        if (
+          state.rangeStartRow !== null &&
+          state.rangeEndRow !== null &&
+          (item.excelRowNumber < state.rangeStartRow || item.excelRowNumber > state.rangeEndRow)
+        ) {
+          return false;
+        }
+        if (state.rangeDecisionMode === "undecided") {
+          return item.decision !== 1 && item.decision !== 0;
+        }
+        if (state.rangeDecisionMode === "included") {
+          return item.decision === 1;
+        }
+        if (state.rangeDecisionMode === "excluded") {
+          return item.decision === 0;
+        }
+        return true;
+      });
+    }
+
+    /**
+     * Filter predicate combining status pills and search query.
+     */
+    function matchesFilterAndSearch(item) {
+      if (state.activeFilter === "undecided" && (item.decision === 1 || item.decision === 0)) return false;
+      if (state.activeFilter === "found" && item.status !== "found") return false;
+      if (state.activeFilter === "copied" && !item.copiedEver) return false;
+      if (state.activeFilter === "included" && item.decision !== 1) return false;
+      if (state.activeFilter === "excluded" && item.decision !== 0) return false;
+      if (state.activeFilter === "not_found" && item.status !== "not_found") return false;
+      if (state.activeFilter === "error" && item.status !== "error") return false;
+
+      const q = state.searchQuery.trim().toLowerCase();
+      if (!q) return true;
+
+      return (
+        item.queryTitle.toLowerCase().includes(q) ||
+        (item.fetchedTitle && item.fetchedTitle.toLowerCase().includes(q)) ||
+        (item.pmid && item.pmid.toLowerCase().includes(q)) ||
+        (item.doi && item.doi.toLowerCase().includes(q)) ||
+        (item.pubYear && item.pubYear.toLowerCase().includes(q)) ||
+        (item.articleType && item.articleType.toLowerCase().includes(q)) ||
+        String(item.excelRowNumber).includes(q)
+      );
+    }
+
+    /**
+     * Query PubMed E-utilities for title, abstract, DOI, publication year, and publication type.
+     */
+    async function fetchFromPubMed(title) {
+      const cleanQuery = title.replace(/[[\]"]/g, " ").replace(/\s+/g, " ").trim();
+      const searchUrl = `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pubmed&retmode=json&retmax=3&term=${encodeURIComponent(
+        `${cleanQuery}[Title]`
+      )}`;
+
+      const searchRes = await fetch(searchUrl);
+      if (!searchRes.ok) throw new Error(`PubMed HTTP ${searchRes.status}`);
+      const searchData = await searchRes.json();
+      let idList = searchData?.esearchresult?.idlist || [];
+
+      if (idList.length === 0) {
+        const broadUrl = `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pubmed&retmode=json&retmax=3&term=${encodeURIComponent(
+          cleanQuery
+        )}`;
+        const broadRes = await fetch(broadUrl);
+        if (broadRes.ok) {
+          const broadData = await broadRes.json();
+          idList = broadData?.esearchresult?.idlist || [];
+        }
+      }
+
+      if (idList.length === 0) return null;
+
+      const fetchUrl = `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pubmed&id=${idList.join(
+        ","
+      )}&retmode=xml`;
+      const xmlRes = await fetch(fetchUrl);
+      if (!xmlRes.ok) throw new Error(`PubMed XML HTTP ${xmlRes.status}`);
+      const xmlText = await xmlRes.text();
+
+      const parser = new DOMParser();
+      const xmlDoc = parser.parseFromString(xmlText, "text/xml");
+      const articles = Array.from(xmlDoc.querySelectorAll("PubmedArticle"));
+
+      for (const art of articles) {
+        const fetchedTitle = art.querySelector("ArticleTitle")?.textContent?.trim() || "";
+        if (articles.length > 1 && !isTitleMatch(title, fetchedTitle)) continue;
+
+        const pmid = art.querySelector("MedlineCitation > PMID")?.textContent?.trim() || "";
+        const abstractNodes = Array.from(art.querySelectorAll("AbstractText"));
+        const abstractText = abstractNodes
+          .map((node) => {
+            const label = node.getAttribute("Label");
+            const txt = node.textContent?.trim() || "";
+            return label ? `${label}: ${txt}` : txt;
+          })
+          .filter(Boolean)
+          .join("\n\n");
+
+        const doiNode =
+          art.querySelector('ArticleIdList > ArticleId[IdType="doi"]') ||
+          art.querySelector('ELocationID[EIdType="doi"]');
+        const doi = doiNode?.textContent?.trim() || "";
+
+        let pubYear =
+          art.querySelector("JournalIssue > PubDate > Year")?.textContent?.trim() ||
+          art.querySelector("ArticleDate > Year")?.textContent?.trim() ||
+          "";
+        if (!pubYear) {
+          const medlineDate =
+            art.querySelector("JournalIssue > PubDate > MedlineDate")?.textContent?.trim() || "";
+          const yearMatch = medlineDate.match(/\b(19|20)\d{2}\b/);
+          if (yearMatch) pubYear = yearMatch[0];
+        }
+
+        const pubTypeNodes = Array.from(art.querySelectorAll("PublicationTypeList > PublicationType"));
+        const rawTypes = pubTypeNodes.map((n) => n.textContent?.trim() || "").filter(Boolean);
+        const articleType = classifyArticleType(rawTypes);
+
+        return {
+          fetchedTitle: fetchedTitle || title,
+          pmid,
+          doi,
+          pubYear,
+          articleType,
+          source: "PubMed",
+          sourceUrl: pmid ? `https://pubmed.ncbi.nlm.nih.gov/${pmid}/` : "",
+          abstract: abstractText,
+        };
+      }
+
+      return null;
+    }
+
+    /**
+     * Fallback 1: Query OpenAlex API for title, abstract, DOI, year, and type.
+     */
+    async function fetchFromOpenAlex(title) {
+      const url = `https://api.openalex.org/works?search=${encodeURIComponent(title)}&per-page=3`;
+      const res = await fetch(url);
+      if (!res.ok) return null;
+
+      const data = await res.json();
+      const results = data?.results || [];
+      for (const work of results) {
+        const candidateTitle = work.title || work.display_name || "";
+        if (!isTitleMatch(title, candidateTitle)) continue;
+
+        const abstract = reconstructOpenAlexAbstract(work.abstract_inverted_index);
+        const rawDoi = String(work.doi || "").replace(/^https?:\/\/(dx\.)?doi\.org\//i, "").trim();
+        const pubYear = work.publication_year ? String(work.publication_year) : "";
+        const articleType = classifyArticleType([work.type || ""]);
+
+        const journalLandingUrl =
+          work.primary_location?.landing_page_url ||
+          work.best_oa_location?.landing_page_url ||
+          work.doi ||
+          work.id ||
+          "";
+
+        if (abstract || rawDoi || pubYear) {
+          return {
+            fetchedTitle: candidateTitle,
+            pmid: "",
+            doi: rawDoi,
+            pubYear,
+            articleType,
+            source: "OpenAlex",
+            sourceUrl: journalLandingUrl,
+            abstract,
+          };
+        }
+      }
+      return null;
+    }
+
+    /**
+     * Fallback 2: Query Semantic Scholar Graph API for title, abstract, DOI, year, and publicationTypes.
+     */
+    async function fetchFromSemanticScholar(title) {
+      const url = `https://api.semanticscholar.org/graph/v1/paper/search?query=${encodeURIComponent(
+        title
+      )}&limit=3&fields=title,abstract,url,year,publicationTypes,externalIds`;
+      const res = await fetch(url);
+      if (!res.ok) return null;
+
+      const data = await res.json();
+      const papers = data?.data || [];
+      for (const paper of papers) {
+        if (!isTitleMatch(title, paper.title || "")) continue;
+        const doi = paper.externalIds?.DOI || "";
+        const pubYear = paper.year ? String(paper.year) : "";
+        const articleType = classifyArticleType(paper.publicationTypes || []);
+
+        if ((paper.abstract && paper.abstract.trim()) || doi || pubYear) {
+          return {
+            fetchedTitle: paper.title.trim(),
+            pmid: paper.externalIds?.PubMed || "",
+            doi,
+            pubYear,
+            articleType,
+            source: "Semantic Scholar",
+            sourceUrl: paper.url || "",
+            abstract: (paper.abstract || "").trim(),
+          };
+        }
+      }
+      return null;
+    }
+
+    function sleep(ms) {
+      return new Promise((resolve) => setTimeout(resolve, ms));
+    }
+
+    /**
+     * Sequentially fetch metadata & abstracts for the given list of item IDs.
+     */
+    async function runBatchFetch(targetIds) {
+      if (state.isRunning || !targetIds || targetIds.length === 0) return;
+
+      state.isRunning = true;
+      state.isPaused = false;
+      state.shouldStop = false;
+
+      startFetchBtn.disabled = true;
+      pauseResumeBtn.disabled = false;
+      pauseResumeBtn.textContent = "توقف موقت";
+      retryFailedBtn.disabled = true;
+
+      const delayMs = parseInt(delaySelect.value, 10) || 380;
+
+      for (let idx = 0; idx < targetIds.length; idx++) {
+        if (state.shouldStop) break;
+
+        while (state.isPaused && !state.shouldStop) {
+          await sleep(200);
+        }
+        if (state.shouldStop) break;
+
+        const item = state.allItems.find((x) => x.id === targetIds[idx]);
+        if (!item) continue;
+
+        item.status = "loading";
+        item.errorMsg = "";
+        renderSingleRow(item.id);
+        updateProgressAndStats(`در حال بررسی ردیف ${item.excelRowNumber} (${idx + 1} از ${targetIds.length})...`);
+
+        try {
+          let result = await fetchFromPubMed(item.queryTitle);
+
+          const needsFallback =
+            !result ||
+            !result.abstract ||
+            (state.extraFields.enableDoi && !result.doi) ||
+            (state.extraFields.enableYear && !result.pubYear) ||
+            (state.extraFields.enableType && !result.articleType);
+
+          if (needsFallback) {
+            const openAlexRes = await fetchFromOpenAlex(item.queryTitle);
+            if (openAlexRes) {
+              if (!result) {
+                result = openAlexRes;
+              } else {
+                result.abstract = result.abstract || openAlexRes.abstract;
+                result.doi = result.doi || openAlexRes.doi;
+                result.pubYear = result.pubYear || openAlexRes.pubYear;
+                result.articleType = result.articleType || openAlexRes.articleType;
+              }
+            }
+
+            const stillNeedsFallback =
+              !result ||
+              !result.abstract ||
+              (state.extraFields.enableDoi && !result.doi) ||
+              (state.extraFields.enableYear && !result.pubYear) ||
+              (state.extraFields.enableType && !result.articleType);
+
+            if (stillNeedsFallback) {
+              const s2Res = await fetchFromSemanticScholar(item.queryTitle);
+              if (s2Res) {
+                if (!result) {
+                  result = s2Res;
+                } else {
+                  result.abstract = result.abstract || s2Res.abstract;
+                  result.pmid = result.pmid || s2Res.pmid;
+                  result.doi = result.doi || s2Res.doi;
+                  result.pubYear = result.pubYear || s2Res.pubYear;
+                  result.articleType = result.articleType || s2Res.articleType;
+                }
+              }
+            }
+          }
+
+          if (result) {
+            item.status = "found";
+            item.fetchedTitle = result.fetchedTitle;
+            item.pmid = result.pmid || "";
+            if (result.doi) item.doi = result.doi;
+            if (result.pubYear) item.pubYear = result.pubYear;
+            if (result.articleType) item.articleType = result.articleType;
+            item.source = result.source || "PubMed";
+            item.sourceUrl = result.sourceUrl || "";
+            item.abstract = result.abstract || "";
+          } else {
+            item.status = "not_found";
+          }
+        } catch (err) {
+          item.status = "error";
+          item.errorMsg = err?.message || "خطای ارتباط با سرور";
+        }
+
+        renderSingleRow(item.id);
+        updateProgressAndStats();
+        scheduleWorkspaceSave(400);
+
+        if (idx < targetIds.length - 1 && !state.shouldStop) {
+          await sleep(delayMs);
+        }
+      }
+
+      state.isRunning = false;
+      state.isPaused = false;
+      startFetchBtn.disabled = false;
+      pauseResumeBtn.disabled = true;
+      pauseResumeBtn.textContent = "توقف موقت";
+      await saveWorkspaceToIDBNow();
+      updateProgressAndStats(
+        state.shouldStop ? "دریافت متوقف شد" : "دریافت مقالات بازه به پایان رسید"
+      );
+    }
+
+    /**
+     * Build a compact, split-screen responsive article card for a single item.
+     */
+    function buildRowElement(item) {
+      const cardEl = document.createElement("div");
+      cardEl.id = `article-row-${item.id}`;
+
+      let cardBg = "bg-white hover:bg-slate-50/90";
+      if (item.decision === 1) {
+        cardBg = "bg-emerald-50/65 hover:bg-emerald-50/90";
+      } else if (item.decision === 0) {
+        cardBg = "bg-rose-50/50 hover:bg-rose-50/80";
+      } else if (item.copiedEver) {
+        cardBg = "bg-blue-50/45 hover:bg-blue-50/75";
+      }
+      cardEl.className = `${cardBg} p-3 sm:p-3.5 transition-colors space-y-2.5`;
+
+      const displayTitle = item.fetchedTitle || item.queryTitle;
+      const hasAbstract = Boolean(item.abstract && item.abstract.trim().length > 0);
+      const canCopy = item.status === "found" || hasAbstract;
+
+      const previewLimit = 180;
+      const isLongAbstract = hasAbstract && item.abstract.length > previewLimit;
+      const abstractPreviewText =
+        !hasAbstract
+          ? ""
+          : item.expanded || !isLongAbstract
+          ? item.abstract
+          : `${item.abstract.slice(0, previewLimit)}...`;
+
+      const copyBtnLabel = item.copiedRecently
+        ? "کپی شد ✓"
+        : item.copiedEver
+        ? "کپی مجدد ✓"
+        : "کپی تایتل و ابسترکت";
+
+      const copyBtnStyle = item.copiedRecently
+        ? "bg-emerald-600 text-white border-emerald-600"
+        : item.copiedEver
+        ? "bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100"
+        : "bg-blue-600 hover:bg-blue-700 text-white border-blue-600";
+
+      const preferredLink = getPreferredArticleLink(item);
+      const copyLinkLabel = item.linkCopiedRecently ? "لینک کپی شد ✓" : "کپی لینک";
+      const copyLinkStyle = item.linkCopiedRecently
+        ? "bg-emerald-600 text-white border-emerald-600"
+        : "bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border-indigo-200";
+      const copyTitleLinkLabel = item.titleLinkCopiedRecently ? "کپی شد ✓" : "کپی تایتل و لینک";
+      const copyTitleLinkStyle = item.titleLinkCopiedRecently
+        ? "bg-emerald-600 text-white border-emerald-600"
+        : "bg-sky-50 hover:bg-sky-100 text-sky-700 border-sky-200";
+      const decCol = sanitizeExcelCol(state.extraFields.decisionCol, "A");
+
+      const includeBtnClass =
+        item.decision === 1
+          ? "bg-emerald-600 text-white border-emerald-600 shadow-2xs ring-2 ring-emerald-200"
+          : "bg-white hover:bg-emerald-50 text-slate-600 hover:text-emerald-700 border-slate-300";
+
+      const excludeBtnClass =
+        item.decision === 0
+          ? "bg-rose-600 text-white border-rose-600 shadow-2xs ring-2 ring-rose-200"
+          : "bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-700 border-slate-300";
+
+      cardEl.innerHTML = `
+        <!-- Top Metadata & Quick Actions Bar -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <!-- Start: Row Number, Status, Source & Scholar Link -->
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="inline-flex items-center px-2 py-0.5 rounded-md font-mono text-[11px] font-bold bg-slate-100 border border-slate-200 text-slate-700">
+              ردیف ${item.excelRowNumber}
+            </span>
+
+            ${getStatusBadgeHtml(item)}
+
+            ${
+              item.status === "found" && item.source
+                ? `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                    item.source === "PubMed"
+                      ? "bg-blue-50 text-blue-700 border border-blue-200"
+                      : "bg-indigo-50 text-indigo-700 border border-indigo-200"
+                  }">
+                    ${escapeHtml(item.source)}
+                  </span>`
+                : ""
+            }
+
+            ${
+              item.pmid
+                ? `<a
+                    href="https://pubmed.ncbi.nlm.nih.gov/${encodeURIComponent(item.pmid)}/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="inline-flex items-center px-2 py-0.5 rounded-md font-mono text-[10px] font-bold bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 border border-slate-200 transition"
+                    title="مشاهده در PubMed"
+                  >
+                    PMID: ${escapeHtml(item.pmid)}
+                  </a>`
+                : item.sourceUrl
+                ? `<a
+                    href="${escapeHtml(item.sourceUrl)}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition"
+                  >
+                    منبع ↗
+                  </a>`
+                : ""
+            }
+
+            <a
+              href="https://scholar.google.com/scholar?q=${encodeURIComponent(
+                item.fetchedTitle || item.queryTitle
+              )}"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold text-slate-500 hover:text-indigo-700 hover:bg-slate-100 transition"
+              title="جستجو در Google Scholar"
+            >
+              Scholar ↗
+            </a>
+
+            ${
+              item.copiedEver
+                ? `<span class="text-[10px] font-bold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded-md border border-blue-200">✓ کپی شد</span>`
+                : ""
+            }
+
+            ${
+              state.extraFields.enableYear && item.pubYear
+                ? `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200" title="ستون ${escapeHtml(
+                    state.extraFields.yearCol
+                  )} اکسل">
+                    سال: ${escapeHtml(item.pubYear)} (${escapeHtml(state.extraFields.yearCol)})
+                  </span>`
+                : ""
+            }
+
+            ${
+              state.extraFields.enableType && item.articleType
+                ? `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-purple-50 text-purple-800 border border-purple-200" title="ستون ${escapeHtml(
+                    state.extraFields.typeCol
+                  )} اکسل">
+                    ${escapeHtml(item.articleType)} (${escapeHtml(state.extraFields.typeCol)})
+                  </span>`
+                : ""
+            }
+
+            ${
+              state.extraFields.enableDoi && item.doi
+                ? `<a
+                    href="https://doi.org/${encodeURIComponent(item.doi)}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    dir="ltr"
+                    class="inline-flex items-center px-2 py-0.5 rounded-md font-mono text-[10px] font-bold bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 transition max-w-[200px] truncate"
+                    title="DOI: ${escapeHtml(item.doi)} (ستون ${escapeHtml(state.extraFields.doiCol)} اکسل)"
+                  >
+                    DOI (${escapeHtml(state.extraFields.doiCol)}): ${escapeHtml(item.doi)}
+                  </a>`
+                : ""
+            }
+          </div>
+
+          <!-- End: Configurable Decision Column (1 / 0) + Copy Buttons -->
+          <div class="flex flex-wrap items-center gap-1.5">
+            <div class="inline-flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg border border-slate-200/90" dir="ltr" title="تصمیم برای ستون ${escapeHtml(decCol)} اکسل">
+              <button
+                type="button"
+                data-action="set-decision"
+                data-decision="1"
+                data-id="${item.id}"
+                class="px-2 py-1 rounded-md text-[11px] font-extrabold border transition cursor-pointer ${includeBtnClass}"
+                title="ثبت عدد 1 در ستون ${escapeHtml(decCol)} (Include)"
+              >
+                1 • In
+              </button>
+              <button
+                type="button"
+                data-action="set-decision"
+                data-decision="0"
+                data-id="${item.id}"
+                class="px-2 py-1 rounded-md text-[11px] font-extrabold border transition cursor-pointer ${excludeBtnClass}"
+                title="ثبت عدد 0 در ستون ${escapeHtml(decCol)} (Exclude)"
+              >
+                0 • Ex
+              </button>
+            </div>
+
+            <button
+              type="button"
+              data-action="copy-both"
+              data-id="${item.id}"
+              ${!canCopy ? "disabled" : ""}
+              class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border shadow-2xs transition cursor-pointer disabled:bg-slate-100 disabled:text-slate-400 disabled:border-slate-200 disabled:cursor-not-allowed ${copyBtnStyle}"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+              </svg>
+              <span>${copyBtnLabel}</span>
+            </button>
+
+            <button
+              type="button"
+              data-action="copy-link"
+              data-id="${item.id}"
+              ${!preferredLink ? "disabled" : ""}
+              title="${preferredLink ? escapeHtml(preferredLink.label + ": " + preferredLink.url) : "لینک پابمد یا ژورنال هنوز در دسترس نیست"}"
+              class="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold border shadow-2xs transition cursor-pointer disabled:bg-slate-100 disabled:text-slate-400 disabled:border-slate-200 disabled:cursor-not-allowed ${copyLinkStyle}"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+              </svg>
+              <span>${copyLinkLabel}</span>
+            </button>
+
+            <button
+              type="button"
+              data-action="copy-title-link"
+              data-id="${item.id}"
+              ${!preferredLink ? "disabled" : ""}
+              title="${preferredLink ? escapeHtml("کپی تایتل و " + preferredLink.label) : "لینک پابمد یا ژورنال هنوز در دسترس نیست"}"
+              class="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold border shadow-2xs transition cursor-pointer disabled:bg-slate-100 disabled:text-slate-400 disabled:border-slate-200 disabled:cursor-not-allowed ${copyTitleLinkStyle}"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+              </svg>
+              <span>${copyTitleLinkLabel}</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Article Title -->
+        <div dir="ltr" class="text-left space-y-0.5">
+          <p class="text-xs sm:text-sm font-bold text-slate-900 leading-snug break-words">
+            ${escapeHtml(displayTitle)}
+          </p>
+          ${
+            item.fetchedTitle && item.fetchedTitle.toLowerCase() !== item.queryTitle.toLowerCase()
+              ? `<p class="text-[11px] text-slate-500 break-words">Excel B${item.excelRowNumber}: ${escapeHtml(item.queryTitle)}</p>`
+              : ""
+          }
+        </div>
+
+        ${
+          item.status === "error" && item.errorMsg
+            ? `<p class="text-[11px] text-rose-600 font-medium">${escapeHtml(item.errorMsg)}</p>`
+            : ""
+        }
+
+        <!-- Abstract Preview -->
+        ${
+          hasAbstract
+            ? `<div dir="ltr" class="text-left bg-slate-50/90 rounded-xl p-2.5 border border-slate-200/70 space-y-1">
+                <p class="text-[11px] sm:text-xs text-slate-600 leading-relaxed whitespace-pre-line break-words">
+                  ${escapeHtml(abstractPreviewText)}
+                </p>
+                <div class="flex items-center gap-3 pt-0.5">
+                  ${
+                    isLongAbstract
+                      ? `<button
+                          type="button"
+                          data-action="toggle-expand"
+                          data-id="${item.id}"
+                          class="text-[11px] font-bold text-blue-600 hover:text-blue-800 cursor-pointer"
+                        >
+                          ${item.expanded ? "بستن متن کامل ▲" : "نمایش متن کامل ▼"}
+                        </button>`
+                      : ""
+                  }
+                  <button
+                    type="button"
+                    data-action="open-modal"
+                    data-id="${item.id}"
+                    class="text-[11px] font-bold text-indigo-600 hover:text-indigo-800 cursor-pointer"
+                  >
+                    باز کردن در پنجره
+                  </button>
+                </div>
+              </div>`
+            : ""
+        }
+      `;
+
+      return cardEl;
+    }
+
+    /**
+     * Render all matching items in the selected row range.
+     */
+    function renderArticlesList() {
+      const rangedItems = getItemsInSelectedRange();
+      const filtered = rangedItems.filter(matchesFilterAndSearch);
+
+      articlesList.innerHTML = "";
+
+      if (filtered.length === 0) {
+        emptyFilterState.classList.remove("hidden");
+        return;
+      }
+
+      emptyFilterState.classList.add("hidden");
+      const fragment = document.createDocumentFragment();
+      filtered.forEach((item) => {
+        fragment.appendChild(buildRowElement(item));
+      });
+      articlesList.appendChild(fragment);
+    }
+
+    /**
+     * Save a copy of the original uploaded Excel workbook with user-configured Decision column updated (1 or 0)
+     * plus any enabled extra metadata columns (DOI, Year, Article Type) in user-selected columns.
+     */
+    function exportUpdatedOriginalWorkbook() {
+      if (state.allItems.length === 0) {
+        showToast("داده‌ای برای خروجی گرفتن وجود ندارد.", true);
+        return;
+      }
+
+      const { decisionCol, enableDoi, doiCol, enableYear, yearCol, enableType, typeCol } = state.extraFields;
+      const safeDecisionCol = sanitizeExcelCol(decisionCol, "A");
+      const decisionColIdx = colLetterToIndex(safeDecisionCol);
+      const safeDoiCol = sanitizeExcelCol(doiCol, "C");
+      const safeYearCol = sanitizeExcelCol(yearCol, "D");
+      const safeTypeCol = sanitizeExcelCol(typeCol, "E");
+
+      if (state.workbook) {
+        const sheetName = sheetSelect.value || state.workbook.SheetNames[0];
+        const worksheet = state.workbook.Sheets[sheetName];
+
+        if (skipHeaderCheckbox.checked) {
+          if (!worksheet[`${safeDecisionCol}1`]) {
+            worksheet[`${safeDecisionCol}1`] = { t: "s", v: "Decision" };
+          }
+          if (enableDoi && !worksheet[`${safeDoiCol}1`]) {
+            worksheet[`${safeDoiCol}1`] = { t: "s", v: "DOI" };
+          }
+          if (enableYear && !worksheet[`${safeYearCol}1`]) {
+            worksheet[`${safeYearCol}1`] = { t: "s", v: "Year" };
+          }
+          if (enableType && !worksheet[`${safeTypeCol}1`]) {
+            worksheet[`${safeTypeCol}1`] = { t: "s", v: "Article Type" };
+          }
+        }
+
+        let maxColIdx = Math.max(1, decisionColIdx);
+        if (enableDoi) maxColIdx = Math.max(maxColIdx, colLetterToIndex(safeDoiCol));
+        if (enableYear) maxColIdx = Math.max(maxColIdx, colLetterToIndex(safeYearCol));
+        if (enableType) maxColIdx = Math.max(maxColIdx, colLetterToIndex(safeTypeCol));
+
+        state.allItems.forEach((item) => {
+          const r = item.excelRowNumber;
+          if (item.decision === 1 || item.decision === 0) {
+            worksheet[`${safeDecisionCol}${r}`] = { t: "n", v: item.decision };
+          }
+          if (enableDoi && item.doi) {
+            worksheet[`${safeDoiCol}${r}`] = { t: "s", v: item.doi };
+          }
+          if (enableYear && item.pubYear) {
+            const numericYear = parseInt(item.pubYear, 10);
+            worksheet[`${safeYearCol}${r}`] = !isNaN(numericYear)
+              ? { t: "n", v: numericYear }
+              : { t: "s", v: item.pubYear };
+          }
+          if (enableType && item.articleType) {
+            worksheet[`${safeTypeCol}${r}`] = { t: "s", v: item.articleType };
+          }
+        });
+
+        if (worksheet["!ref"]) {
+          const range = XLSX.utils.decode_range(worksheet["!ref"]);
+          if (range.s.c > Math.min(0, decisionColIdx)) range.s.c = Math.min(0, decisionColIdx);
+          if (range.e.c < maxColIdx) range.e.c = maxColIdx;
+          worksheet["!ref"] = XLSX.utils.encode_range(range);
+        }
+
+        const baseName = (state.fileName || "articles").replace(/\.[^/.]+$/, "");
+        XLSX.writeFile(state.workbook, `${baseName}_Screened.xlsx`);
+        showToast(`فایل اکسل اصلی با ستون ${safeDecisionCol} (۱ و ۰) و ستون‌های انتخابی ذخیره شد!`);
+        return;
+      }
+
+      const maxRow = state.allItems.reduce((m, it) => Math.max(m, it.excelRowNumber), 1);
+      let maxColIdx = Math.max(1, decisionColIdx);
+      if (enableDoi) maxColIdx = Math.max(maxColIdx, colLetterToIndex(safeDoiCol));
+      if (enableYear) maxColIdx = Math.max(maxColIdx, colLetterToIndex(safeYearCol));
+      if (enableType) maxColIdx = Math.max(maxColIdx, colLetterToIndex(safeTypeCol));
+
+      const aoa = Array.from({ length: maxRow }, () => Array(maxColIdx + 1).fill(""));
+      if (skipHeaderCheckbox.checked && maxRow > 1) {
+        aoa[0][1] = "Title";
+        aoa[0][decisionColIdx] = "Decision";
+        if (enableDoi) aoa[0][colLetterToIndex(safeDoiCol)] = "DOI";
+        if (enableYear) aoa[0][colLetterToIndex(safeYearCol)] = "Year";
+        if (enableType) aoa[0][colLetterToIndex(safeTypeCol)] = "Article Type";
+      }
+
+      state.allItems.forEach((item) => {
+        const idx = Math.max(0, item.excelRowNumber - 1);
+        aoa[idx][1] = item.queryTitle;
+        aoa[idx][decisionColIdx] = item.decision === 1 || item.decision === 0 ? item.decision : "";
+        if (enableDoi && item.doi) {
+          aoa[idx][colLetterToIndex(safeDoiCol)] = item.doi;
+        }
+        if (enableYear && item.pubYear) {
+          const numericYear = parseInt(item.pubYear, 10);
+          aoa[idx][colLetterToIndex(safeYearCol)] = !isNaN(numericYear) ? numericYear : item.pubYear;
+        }
+        if (enableType && item.articleType) {
+          aoa[idx][colLetterToIndex(safeTypeCol)] = item.articleType;
+        }
+      });
+
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, state.activeSheetName || "Sheet1");
+      const baseName = (state.fileName || "articles").replace(/\.[^/.]+$/, "");
+      XLSX.writeFile(wb, `${baseName}_Screened.xlsx`);
+      showToast(`فایل اکسل با ستون ${safeDecisionCol} (۱ و ۰) و ستون‌های انتخابی ذخیره شد!`);
+    }
+
+    /**
+     * Export all processed/available results to a downloadable Excel (.xlsx) file.
+     */
+    function exportResultsToExcel() {
+      if (state.allItems.length === 0) {
+        showToast("داده‌ای برای خروجی گرفتن وجود ندارد.", true);
+        return;
+      }
+
+      const statusLabelsFa = {
+        pending: "در انتظار",
+        loading: "در حال دریافت",
+        found: "یافت شد",
+        not_found: "یافت نشد",
+        error: "خطا",
+      };
+
+      const safeDecisionCol = sanitizeExcelCol(state.extraFields.decisionCol, "A");
+      const rowsForSheet = state.allItems.map((item) => ({
+        [`Decision (Column ${safeDecisionCol})`]: item.decision === 1 || item.decision === 0 ? item.decision : "",
+        "Original Title (Column B)": item.queryTitle,
+        "Excel Row": item.excelRowNumber,
+        DOI: item.doi || "",
+        Year: item.pubYear || "",
+        "Article Type": item.articleType || "",
+        "Fetched Title": item.fetchedTitle || "",
+        Source: item.source || "",
+        PMID: item.pmid || "",
+        "Source URL": item.sourceUrl || "",
+        Status: statusLabelsFa[item.status] || item.status,
+        "Copied to Clipboard": item.copiedEver ? "Yes" : "No",
+        Abstract: item.abstract || "",
+      }));
+
+      const ws = XLSX.utils.json_to_sheet(rowsForSheet);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Screening_Results");
+
+      const baseName = (state.fileName || "pubmed_results").replace(/\.[^/.]+$/, "");
+      XLSX.writeFile(wb, `${baseName}_Full_Results.xlsx`);
+      showToast("فایل اکسل کامل نتایج با موفقیت دانلود شد.");
+    }
+
+    /**
+     * Export JSON backup file so user can move workspace between browsers/computers.
+     */
+    function exportJsonBackup() {
+      if (state.allItems.length === 0) {
+        showToast("داده‌ای برای تهیه بکاپ وجود ندارد.", true);
+        return;
+      }
+      const backupObj = {
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        fileName: state.fileName,
+        activeSheetName: state.activeSheetName,
+        skipHeader: Boolean(skipHeaderCheckbox.checked),
+        rangeStartRow: state.rangeStartRow,
+        rangeEndRow: state.rangeEndRow,
+        rangeDecisionMode: state.rangeDecisionMode,
+        extraFields: state.extraFields,
+        allItems: state.allItems.map((it) => ({
+          ...it,
+          expanded: false,
+          copiedRecently: false,
+        })),
+      };
+      const blob = new Blob([JSON.stringify(backupObj, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const baseName = (state.fileName || "screening").replace(/\.[^/.]+$/, "");
+      a.href = url;
+      a.download = `${baseName}_backup.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("فایل بکاپ JSON دانلود شد.");
+    }
+
+    /**
+     * Import JSON backup file and restore workspace into IndexedDB.
+     */
+    function importJsonBackup(file) {
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!parsed || !Array.isArray(parsed.allItems) || parsed.allItems.length === 0) {
+            showToast("فایل بکاپ نامعتبر است.", true);
+            return;
+          }
+
+          state.workbook = null;
+          state.rawFileBuffer = null;
+          state.fileName = parsed.fileName || "restored_backup.xlsx";
+          state.activeSheetName = parsed.activeSheetName || "Sheet1";
+          state.allItems = parsed.allItems.map((it) => ({
+            ...it,
+            expanded: false,
+            copiedRecently: false,
+            linkCopiedRecently: false,
+            titleLinkCopiedRecently: false,
+          }));
+
+          if (parsed.extraFields) {
+            state.extraFields = {
+              decisionCol: sanitizeExcelCol(parsed.extraFields.decisionCol, "A"),
+              enableDoi: Boolean(parsed.extraFields.enableDoi),
+              doiCol: sanitizeExcelCol(parsed.extraFields.doiCol, "C"),
+              enableYear: Boolean(parsed.extraFields.enableYear),
+              yearCol: sanitizeExcelCol(parsed.extraFields.yearCol, "D"),
+              enableType: Boolean(parsed.extraFields.enableType),
+              typeCol: sanitizeExcelCol(parsed.extraFields.typeCol, "E"),
+            };
+            syncExtraFieldsUI();
+          }
+
+          const firstRow = state.allItems[0].excelRowNumber;
+          const lastRow = state.allItems[state.allItems.length - 1].excelRowNumber;
+          state.rangeStartRow = parsed.rangeStartRow ?? firstRow;
+          state.rangeEndRow = parsed.rangeEndRow ?? Math.min(firstRow + 49, lastRow);
+          state.rangeDecisionMode = parsed.rangeDecisionMode || "all";
+
+          fileNameLabel.textContent = state.fileName;
+          fileInfoBadge.classList.remove("hidden");
+          totalRowsBadge.textContent = `کل ردیف‌ها: ${state.allItems.length}`;
+          sheetSelect.innerHTML = `<option value="${escapeHtml(state.activeSheetName)}">${escapeHtml(
+            state.activeSheetName
+          )}</option>`;
+          sheetSelect.disabled = true;
+
+          startRowInput.disabled = false;
+          endRowInput.disabled = false;
+          rangeDecisionFilter.disabled = false;
+          applyRangeBtn.disabled = false;
+          rangeFirst50Btn.disabled = false;
+          rangeNext50Btn.disabled = false;
+
+          startRowInput.min = firstRow;
+          startRowInput.max = lastRow;
+          endRowInput.min = firstRow;
+          endRowInput.max = lastRow;
+          startRowInput.value = state.rangeStartRow;
+          endRowInput.value = state.rangeEndRow;
+          rangeDecisionFilter.value = state.rangeDecisionMode;
+
+          startFetchBtn.disabled = false;
+          pauseResumeBtn.disabled = true;
+          resultsSection.classList.remove("hidden");
+          progressSection.classList.remove("hidden");
+
+          applyRowRangeFromInputs(false, false);
+          await saveWorkspaceToIDBNow();
+          showToast(`بکاپ با ${state.allItems.length} مقاله بازیابی شد!`);
+        } catch (err) {
+          console.error(err);
+          showToast("خطا در خواندن فایل بکاپ JSON.", true);
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    /**
+     * Re-render a single row if present in DOM, otherwise re-render list.
+     */
+    function renderSingleRow(itemId) {
+      const item = state.allItems.find((x) => x.id === itemId);
+      if (!item) return;
+
+      const existingEl = document.getElementById(`article-row-${itemId}`);
+      const inRange = getItemsInSelectedRange().some((x) => x.id === itemId);
+
+      if (!inRange || !matchesFilterAndSearch(item)) {
+        if (existingEl) existingEl.remove();
+        return;
+      }
+
+      const newEl = buildRowElement(item);
+      if (existingEl) {
+        existingEl.replaceWith(newEl);
+      } else {
+        renderArticlesList();
+      }
+    }
+
+    /**
+     * Return status badge HTML for each article item.
+     */
+    function getStatusBadgeHtml(item) {
+      switch (item.status) {
+        case "loading":
+          return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200">
+            <span class="w-2 h-2 rounded-full bg-blue-600 animate-ping"></span>
+            در حال دریافت
+          </span>`;
+        case "found":
+          return `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+            ✓ یافت شد
+          </span>`;
+        case "not_found":
+          return `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">
+            یافت نشد
+          </span>`;
+        case "error":
+          return `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200">
+            خطا
+          </span>`;
+        default:
+          return `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600 border border-slate-200">
+            در انتظار
+          </span>`;
+      }
+    }
+
+    /**
+     * Open Abstract Modal for a specific item.
+     */
+    function openAbstractModal(itemId) {
+      const item = state.allItems.find((x) => x.id === itemId);
+      if (!item) return;
+
+      state.currentModalItemId = item.id;
+      modalPmidBadge.textContent = item.pmid
+        ? `PMID: ${item.pmid}`
+        : item.source
+        ? `${item.source} • Row B${item.excelRowNumber}`
+        : `Row B${item.excelRowNumber}`;
+      modalTitle.textContent = item.fetchedTitle || item.queryTitle;
+
+      if (modalMetaBadges) {
+        const badges = [];
+        if (item.pubYear) {
+          badges.push(
+            `<span class="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-bold">Year: ${escapeHtml(
+              item.pubYear
+            )}</span>`
+          );
+        }
+        if (item.articleType) {
+          badges.push(
+            `<span class="px-2 py-0.5 rounded-md bg-purple-50 text-purple-800 border border-purple-200 text-[11px] font-bold">Type: ${escapeHtml(
+              item.articleType
+            )}</span>`
+          );
+        }
+        if (item.doi) {
+          badges.push(
+            `<a href="https://doi.org/${encodeURIComponent(
+              item.doi
+            )}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-200 font-mono text-[11px] font-bold hover:bg-teal-100">DOI: ${escapeHtml(
+              item.doi
+            )}</a>`
+          );
+        }
+        modalMetaBadges.innerHTML = badges.join("");
+      }
+
+      modalBody.innerHTML = `<p class="whitespace-pre-line">${escapeHtml(
+        item.abstract || "No abstract available."
+      )}</p>`;
+
+      const preferred = getPreferredArticleLink(item);
+      const targetUrl = preferred ? preferred.url : "";
+
+      if (targetUrl && isSafeHttpUrl(targetUrl)) {
+        modalPubmedLink.href = targetUrl;
+        modalPubmedLink.classList.remove("hidden");
+      } else {
+        modalPubmedLink.classList.add("hidden");
+      }
+
+      if (modalCopyLinkBtn) {
+        modalCopyLinkBtn.disabled = !preferred;
+        modalCopyLinkBtn.title = preferred
+          ? `${preferred.label}: ${preferred.url}`
+          : "لینک مقاله هنوز در دسترس نیست";
+      }
+
+      if (modalCopyTitleLinkBtn) {
+        modalCopyTitleLinkBtn.disabled = !preferred;
+        modalCopyTitleLinkBtn.title = preferred
+          ? `کپی تایتل و ${preferred.label}`
+          : "لینک مقاله هنوز در دسترس نیست";
+      }
+
+      if (modalScholarLink) {
+        modalScholarLink.href = `https://scholar.google.com/scholar?q=${encodeURIComponent(
+          item.fetchedTitle || item.queryTitle
+        )}`;
+      }
+
+      abstractModal.classList.remove("hidden");
+    }
+
+    function closeAbstractModal() {
+      abstractModal.classList.add("hidden");
+      state.currentModalItemId = null;
+    }
+
+    // ==========================================
+    // Event Listeners
+    // ==========================================
+    dropZone.addEventListener("click", (e) => {
+      if (e.target !== fileInput) {
+        fileInput.click();
+      }
+    });
+
+    fileInput.addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (file) {
+        handleFileUpload(file);
+      }
+    });
+
+    dropZone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropZone.classList.add("border-blue-500", "bg-blue-50/70");
+    });
+
+    dropZone.addEventListener("dragleave", () => {
+      dropZone.classList.remove("border-blue-500", "bg-blue-50/70");
+    });
+
+    dropZone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropZone.classList.remove("border-blue-500", "bg-blue-50/70");
+      const file = e.dataTransfer?.files?.[0];
+      if (file) {
+        handleFileUpload(file);
+      }
+    });
+
+    sheetSelect.addEventListener("change", () => {
+      loadTitlesFromSelectedSheet();
+    });
+
+    skipHeaderCheckbox.addEventListener("change", () => {
+      if (state.workbook) {
+        loadTitlesFromSelectedSheet();
+      }
+    });
+
+    [enableDoiCheck, enableYearCheck, enableTypeCheck].forEach((chk) => {
+      chk.addEventListener("change", () => updateExtraFieldsFromUI(true));
+    });
+
+    [decisionColInput, doiColInput, yearColInput, typeColInput].forEach((inp) => {
+      if (!inp) return;
+      inp.addEventListener("change", () => updateExtraFieldsFromUI(true));
+      inp.addEventListener("blur", () => updateExtraFieldsFromUI(true));
+    });
+
+    applyRangeBtn.addEventListener("click", () => applyRowRangeFromInputs(true, true));
+
+    rangeDecisionFilter.addEventListener("change", () => {
+      applyRowRangeFromInputs(false, true);
+    });
+
+    [startRowInput, endRowInput].forEach((inp) => {
+      inp.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          applyRowRangeFromInputs(true, true);
+        }
+      });
+    });
+
+    rangeFirst50Btn.addEventListener("click", () => {
+      if (state.allItems.length === 0) return;
+      const firstRow = state.allItems[0].excelRowNumber;
+      const lastRow = state.allItems[state.allItems.length - 1].excelRowNumber;
+      startRowInput.value = firstRow;
+      endRowInput.value = Math.min(firstRow + 49, lastRow);
+      applyRowRangeFromInputs(true, true);
+    });
+
+    rangeNext50Btn.addEventListener("click", () => {
+      if (state.allItems.length === 0) return;
+      const lastRow = state.allItems[state.allItems.length - 1].excelRowNumber;
+      const currentEnd =
+        state.rangeEndRow !== null
+          ? state.rangeEndRow
+          : parseInt(endRowInput.value, 10) || state.allItems[0].excelRowNumber;
+
+      if (currentEnd >= lastRow) {
+        showToast("به انتهای ردیف‌های فایل اکسل رسیده‌اید.");
+        return;
+      }
+
+      const nextStart = currentEnd + 1;
+      const nextEnd = Math.min(nextStart + 49, lastRow);
+      startRowInput.value = nextStart;
+      endRowInput.value = nextEnd;
+      applyRowRangeFromInputs(true, true);
+    });
+
+    startFetchBtn.addEventListener("click", () => {
+      const rangedItems = getItemsInSelectedRange();
+      const pendingIds = rangedItems
+        .filter((item) => item.status === "pending" || item.status === "error")
+        .map((item) => item.id);
+
+      const targetIds =
+        pendingIds.length > 0 ? pendingIds : rangedItems.map((item) => item.id);
+
+      runBatchFetch(targetIds);
+    });
+
+    pauseResumeBtn.addEventListener("click", () => {
+      if (!state.isRunning) return;
+      state.isPaused = !state.isPaused;
+      pauseResumeBtn.textContent = state.isPaused ? "ادامه دریافت" : "توقف موقت";
+      updateProgressAndStats(
+        state.isPaused ? "متوقف شده به صورت موقت" : "در حال ادامه دریافت اطلاعات..."
+      );
+    });
+
+    retryFailedBtn.addEventListener("click", () => {
+      const rangedItems = getItemsInSelectedRange();
+      const failedIds = rangedItems
+        .filter((item) => item.status === "error" || item.status === "not_found")
+        .map((item) => item.id);
+
+      if (failedIds.length > 0) {
+        runBatchFetch(failedIds);
+      }
+    });
+
+    // Backup & Restore JSON
+    exportBackupBtn.addEventListener("click", exportJsonBackup);
+    importBackupBtn.addEventListener("click", () => backupFileInput.click());
+    backupFileInput.addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (file) {
+        importJsonBackup(file);
+        backupFileInput.value = "";
+      }
+    });
+
+    // Confirm Clear Modal
+    resetAllBtn.addEventListener("click", () => {
+      confirmClearModal.classList.remove("hidden");
+    });
+
+    cancelClearBtn.addEventListener("click", () => {
+      confirmClearModal.classList.add("hidden");
+    });
+
+    confirmClearBtn.addEventListener("click", async () => {
+      confirmClearModal.classList.add("hidden");
+      state.shouldStop = true;
+      state.isRunning = false;
+      state.isPaused = false;
+      state.workbook = null;
+      state.rawFileBuffer = null;
+      state.fileName = "";
+      state.activeSheetName = "";
+      state.allItems = [];
+      state.rangeStartRow = null;
+      state.rangeEndRow = null;
+      state.rangeDecisionMode = "all";
+
+      await clearIndexedDBWorkspace();
+
+      fileInput.value = "";
+      fileInfoBadge.classList.add("hidden");
+      sheetSelect.innerHTML = `<option value="">ابتدا فایل اکسل را بارگذاری کنید</option>`;
+      sheetSelect.disabled = true;
+      totalRowsBadge.textContent = "کل ردیف‌ها: 0";
+      decisionSummaryBadge.textContent = "In: 0 | Ex: 0 | نامشخص: 0";
+      selectedRangeCountLabel.textContent = "نمایش: 0 مورد";
+      startRowInput.value = "";
+      endRowInput.value = "";
+      rangeDecisionFilter.value = "all";
+      startRowInput.disabled = true;
+      endRowInput.disabled = true;
+      rangeDecisionFilter.disabled = true;
+      applyRangeBtn.disabled = true;
+      rangeFirst50Btn.disabled = true;
+      rangeNext50Btn.disabled = true;
+
+      startFetchBtn.disabled = true;
+      pauseResumeBtn.disabled = true;
+      retryFailedBtn.disabled = true;
+
+      progressSection.classList.add("hidden");
+      resultsSection.classList.add("hidden");
+      articlesList.innerHTML = "";
+      showToast("همه اطلاعات از حافظه مرورگر پاک شد.");
+    });
+
+    // Filter Buttons & Search Input
+    filterButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.activeFilter = btn.dataset.filter || "all";
+        filterButtons.forEach((b) => {
+          b.className =
+            "filter-btn px-2.5 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer";
+        });
+        btn.className =
+          "filter-btn px-2.5 py-1 rounded-lg bg-white text-slate-900 shadow-2xs transition cursor-pointer";
+        renderArticlesList();
+      });
+    });
+
+    searchInput.addEventListener("input", (e) => {
+      state.searchQuery = e.target.value || "";
+      renderArticlesList();
+    });
+
+    // Bulk Copy Links & Title+Links for Active Range
+    if (copyRangeLinksBtn) {
+      copyRangeLinksBtn.addEventListener("click", async () => {
+        const items = getItemsInSelectedRange().filter(matchesFilterAndSearch);
+        if (items.length === 0) {
+          showToast("مقاله‌ای در این بازه برای کپی وجود ندارد.", true);
+          return;
+        }
+        const links = items.map((it) => getPreferredArticleLink(it)?.url || "").filter(Boolean);
+        if (links.length === 0) {
+          showToast("هنوز لینک پابمد یا ژورنالی برای مقالات این بازه ثبت نشده است.", true);
+          return;
+        }
+        const ok = await copyToClipboard(links.join("\n"));
+        if (ok) {
+          const labelSpan = copyRangeLinksBtn.querySelector("span");
+          if (labelSpan) labelSpan.textContent = `کپی شد (${links.length}) ✓`;
+          showToast(
+            links.length === items.length
+              ? `لینک هر ${links.length} مقاله این بازه به ترتیب کپی شد!`
+              : `لینک ${links.length} مقاله از ${items.length} مورد این بازه به ترتیب کپی شد!`
+          );
+          setTimeout(() => {
+            if (labelSpan) labelSpan.textContent = "کپی لینک همه (بازه)";
+          }, 1800);
+        } else {
+          showToast("امکان کپی خودکار وجود نداشت.", true);
+        }
+      });
+    }
+
+    if (copyRangeTitleLinksBtn) {
+      copyRangeTitleLinksBtn.addEventListener("click", async () => {
+        const items = getItemsInSelectedRange().filter(matchesFilterAndSearch);
+        if (items.length === 0) {
+          showToast("مقاله‌ای در این بازه برای کپی وجود ندارد.", true);
+          return;
+        }
+        const blocks = items.map((it, idx) => {
+          const title = (it.fetchedTitle || it.queryTitle || "").trim();
+          const preferred = getPreferredArticleLink(it);
+          return `${idx + 1}. ${title}\n${preferred ? preferred.url : "(لینک موجود نیست)"}`;
+        });
+        const ok = await copyToClipboard(blocks.join("\n\n"));
+        if (ok) {
+          const labelSpan = copyRangeTitleLinksBtn.querySelector("span");
+          if (labelSpan) labelSpan.textContent = `کپی شد (${items.length}) ✓`;
+          showToast(`تایتل و لینک ${items.length} مقاله این بازه به ترتیب کپی شد!`);
+          setTimeout(() => {
+            if (labelSpan) labelSpan.textContent = "کپی تایتل و لینک همه";
+          }, 1800);
+        } else {
+          showToast("امکان کپی خودکار وجود نداشت.", true);
+        }
+      });
+    }
+
+    // Export Results to Excel
+    exportUpdatedOriginalBtn.addEventListener("click", exportUpdatedOriginalWorkbook);
+    exportExcelBtn.addEventListener("click", exportResultsToExcel);
+
+    // Article Card Action Delegation
+    articlesList.addEventListener("click", async (e) => {
+      const btn = e.target.closest("[data-action]");
+      if (!btn) return;
+
+      const action = btn.dataset.action;
+      const itemId = btn.dataset.id;
+      const item = state.allItems.find((x) => x.id === itemId);
+      if (!item) return;
+
+      if (action === "set-decision") {
+        const decCol = sanitizeExcelCol(state.extraFields.decisionCol, "A");
+        const chosen = parseInt(btn.dataset.decision, 10);
+        item.decision = item.decision === chosen ? null : chosen;
+        renderSingleRow(item.id);
+        updateProgressAndStats();
+        scheduleWorkspaceSave(150);
+        if (item.decision === 1) {
+          showToast(`ردیف ${item.excelRowNumber}: Include (عدد 1 در ستون ${decCol}) ثبت شد`);
+        } else if (item.decision === 0) {
+          showToast(`ردیف ${item.excelRowNumber}: Exclude (عدد 0 در ستون ${decCol}) ثبت شد`);
+        } else {
+          showToast(`انتخاب ردیف ${item.excelRowNumber} پاک شد`);
+        }
+      } else if (action === "copy-both") {
+        const formatted = formatTitleAndAbstract(item);
+        const ok = await copyToClipboard(formatted);
+        if (ok) {
+          item.copiedEver = true;
+          item.copiedRecently = true;
+          renderSingleRow(item.id);
+          scheduleWorkspaceSave(250);
+          showToast(`تایتل و ابسترکت ردیف B${item.excelRowNumber} کپی شد!`);
+          setTimeout(() => {
+            item.copiedRecently = false;
+            renderSingleRow(item.id);
+          }, 1800);
+        } else {
+          showToast("امکان کپی خودکار وجود نداشت.", true);
+        }
+      } else if (action === "copy-link") {
+        const preferred = getPreferredArticleLink(item);
+        if (!preferred) {
+          showToast("لینک پابمد یا سایت ژورنال برای این مقاله هنوز در دسترس نیست.", true);
+          return;
+        }
+        const ok = await copyToClipboard(preferred.url);
+        if (ok) {
+          item.linkCopiedRecently = true;
+          renderSingleRow(item.id);
+          showToast(`${preferred.label} کپی شد!`);
+          setTimeout(() => {
+            item.linkCopiedRecently = false;
+            renderSingleRow(item.id);
+          }, 1800);
+        } else {
+          showToast("امکان کپی لینک وجود نداشت.", true);
+        }
+      } else if (action === "copy-title-link") {
+        const preferred = getPreferredArticleLink(item);
+        if (!preferred) {
+          showToast("لینک پابمد یا سایت ژورنال برای این مقاله هنوز در دسترس نیست.", true);
+          return;
+        }
+        const ok = await copyToClipboard(formatTitleAndLink(item));
+        if (ok) {
+          item.titleLinkCopiedRecently = true;
+          renderSingleRow(item.id);
+          showToast(`تایتل و ${preferred.label} ردیف B${item.excelRowNumber} کپی شد!`);
+          setTimeout(() => {
+            item.titleLinkCopiedRecently = false;
+            renderSingleRow(item.id);
+          }, 1800);
+        } else {
+          showToast("امکان کپی تایتل و لینک وجود نداشت.", true);
+        }
+      } else if (action === "toggle-expand") {
+        item.expanded = !item.expanded;
+        renderSingleRow(item.id);
+      } else if (action === "open-modal") {
+        openAbstractModal(item.id);
+      }
+    });
+
+    // Modal Controls
+    closeModalBtn.addEventListener("click", closeAbstractModal);
+    abstractModal.addEventListener("click", (e) => {
+      if (e.target === abstractModal) {
+        closeAbstractModal();
+      }
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        if (!abstractModal.classList.contains("hidden")) closeAbstractModal();
+        if (!confirmClearModal.classList.contains("hidden")) confirmClearModal.classList.add("hidden");
+      }
+    });
+
+    if (modalCopyLinkBtn) {
+      modalCopyLinkBtn.addEventListener("click", async () => {
+        const item = state.allItems.find((x) => x.id === state.currentModalItemId);
+        if (!item) return;
+        const preferred = getPreferredArticleLink(item);
+        if (!preferred) {
+          showToast("لینک پابمد یا سایت ژورنال برای این مقاله در دسترس نیست.", true);
+          return;
+        }
+        const ok = await copyToClipboard(preferred.url);
+        if (ok) {
+          showToast(`${preferred.label} کپی شد!`);
+        } else {
+          showToast("امکان کپی لینک وجود نداشت.", true);
+        }
+      });
+    }
+
+    if (modalCopyTitleLinkBtn) {
+      modalCopyTitleLinkBtn.addEventListener("click", async () => {
+        const item = state.allItems.find((x) => x.id === state.currentModalItemId);
+        if (!item) return;
+        const preferred = getPreferredArticleLink(item);
+        if (!preferred) {
+          showToast("لینک پابمد یا سایت ژورنال برای این مقاله در دسترس نیست.", true);
+          return;
+        }
+        const ok = await copyToClipboard(formatTitleAndLink(item));
+        if (ok) {
+          showToast(`تایتل و ${preferred.label} کپی شد!`);
+        } else {
+          showToast("امکان کپی تایتل و لینک وجود نداشت.", true);
+        }
+      });
+    }
+
+    modalCopyBothBtn.addEventListener("click", async () => {
+      const item = state.allItems.find((x) => x.id === state.currentModalItemId);
+      if (!item) return;
+      const ok = await copyToClipboard(formatTitleAndAbstract(item));
+      if (ok) {
+        item.copiedEver = true;
+        renderSingleRow(item.id);
+        scheduleWorkspaceSave(250);
+        showToast("تایتل و ابسترکت کپی شد!");
+      }
+    });
+
+    // Check for pending import transferred from the Search tool (?from=search)
+    async function checkPendingSearchImport() {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("from") !== "search") return;
+      try {
+        const db = await openIndexedDB();
+        const pending = await new Promise((resolve, reject) => {
+          const tx = db.transaction(IDB_STORE, "readonly");
+          const req = tx.objectStore(IDB_STORE).get("pending_screener_import");
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+
+        if (!pending || !Array.isArray(pending.items) || pending.items.length === 0) return;
+
+        // Clear pending transfer once read
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(IDB_STORE, "readwrite");
+          tx.objectStore(IDB_STORE).delete("pending_screener_import");
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+
+        const existingCount = state.allItems.length;
+        const baseRowOffset = existingCount > 0 ? state.allItems[existingCount - 1].excelRowNumber : 1;
+
+        const mapped = pending.items.map((art, idx) => ({
+          id: `search_${Date.now()}_${idx}`,
+          excelRowNumber: (existingCount > 0 ? baseRowOffset + idx + 1 : idx + 2),
+          decision: null,
+          queryTitle: art.title || "",
+          fetchedTitle: art.title || "",
+          pmid: art.pmid || "",
+          doi: art.doi || "",
+          pubYear: art.year ? String(art.year) : "",
+          articleType: art.articleType || "",
+          source: Array.isArray(art.sources) ? art.sources.join(" + ") : (art.source || "Search"),
+          sourceUrl: art.url || (art.doi ? `https://doi.org/${art.doi}` : ""),
+          abstract: art.abstract || "",
+          status: art.abstract ? "found" : "pending",
+          errorMsg: "",
+          expanded: false,
+          copiedEver: false,
+          copiedRecently: false,
+          linkCopiedRecently: false,
+          titleLinkCopiedRecently: false,
+        }));
+
+        if (existingCount > 0 && pending.mode === "append") {
+          const seenTitles = new Set(state.allItems.map((x) => (x.queryTitle || "").toLowerCase().trim()));
+          const fresh = mapped.filter((m) => !seenTitles.has(m.queryTitle.toLowerCase().trim()));
+          state.allItems = [...state.allItems, ...fresh];
+          showToast(`${fresh.length} مقاله جدید به لیست فعلی غربالگری اضافه شد.`);
+        } else {
+          state.workbook = null;
+          state.rawFileBuffer = null;
+          state.fileName = pending.fileName || "Indexed_Search_Results.xlsx";
+          state.activeSheetName = "Search_Results";
+          state.allItems = mapped;
+          showToast(`${mapped.length} مقاله از ابزار جستجو وارد غربالگری شد!`);
+        }
+
+        state.extraFields.enableDoi = true;
+        state.extraFields.enableYear = true;
+        state.extraFields.enableType = true;
+        syncExtraFieldsUI();
+
+        const firstRow = state.allItems[0].excelRowNumber;
+        const lastRow = state.allItems[state.allItems.length - 1].excelRowNumber;
+        state.rangeStartRow = firstRow;
+        state.rangeEndRow = Math.min(firstRow + 49, lastRow);
+        state.rangeDecisionMode = "all";
+
+        fileNameLabel.textContent = state.fileName;
+        fileInfoBadge.classList.remove("hidden");
+        totalRowsBadge.textContent = `کل ردیف‌ها: ${state.allItems.length}`;
+        sheetSelect.innerHTML = `<option value="${escapeHtml(state.activeSheetName)}">${escapeHtml(state.activeSheetName)}</option>`;
+        sheetSelect.disabled = true;
+
+        startRowInput.disabled = false;
+        endRowInput.disabled = false;
+        rangeDecisionFilter.disabled = false;
+        applyRangeBtn.disabled = false;
+        rangeFirst50Btn.disabled = false;
+        rangeNext50Btn.disabled = false;
+
+        startRowInput.min = firstRow;
+        startRowInput.max = lastRow;
+        endRowInput.min = firstRow;
+        endRowInput.max = lastRow;
+        startRowInput.value = state.rangeStartRow;
+        endRowInput.value = state.rangeEndRow;
+        rangeDecisionFilter.value = state.rangeDecisionMode;
+
+        startFetchBtn.disabled = false;
+        pauseResumeBtn.disabled = true;
+        resultsSection.classList.remove("hidden");
+        progressSection.classList.remove("hidden");
+
+        applyRowRangeFromInputs(false, false);
+        await saveWorkspaceToIDBNow();
+
+        // Clean URL query param without reload
+        window.history.replaceState({}, document.title, "/screener.html");
+      } catch (err) {
+        console.error("Pending search import error:", err);
+      }
+    }
+
+    // Restore saved session on page load, then process any search transfer
+    (async function initScreener() {
+      await restoreWorkspaceFromIDB();
+      await checkPendingSearchImport();
+    })();
+  </script>
+</body>
+</html>
